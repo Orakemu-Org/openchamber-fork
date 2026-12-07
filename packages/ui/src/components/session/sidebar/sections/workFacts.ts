@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Session } from '@/lib/opencode/model';
 import { getLinkedIssues, isLinkedChange } from '@/lib/linkedIssues';
 import { getSessionGoal } from '@/lib/sessionGoalMetadata';
-import { isLeadSession } from '@/lib/sessionLead';
+import { getLeadDigest, isLeadSession } from '@/lib/sessionLead';
 import { getSessionPinList } from '@/lib/sessionPins';
 import { getSessionWork, isDoneSuggested } from '@/lib/sessionWorkMetadata';
 import { DEFAULT_PIN_LIST, type SidebarWorkFacts } from '@/lib/sidebarSections';
@@ -22,6 +22,7 @@ type SessionRecordFacts = {
   work: 'open' | 'done' | null;
   looksDone: boolean;
   lead: boolean;
+  openLeadQuestion: boolean;
   scheduled: boolean;
   pin: string | null;
   openGoal: boolean;
@@ -41,6 +42,7 @@ const recordFacts = (session: Session): SessionRecordFacts => {
     work: getSessionWork(session)?.state ?? null,
     looksDone: isDoneSuggested(session),
     lead: isLeadSession(session),
+    openLeadQuestion: (getLeadDigest(session)?.questions.length ?? 0) > 0,
     scheduled: scheduledRunSchema.safeParse(session.metadata).success,
     pin: getSessionPinList(session),
     openGoal: goal !== null && goal.status !== 'complete',
@@ -114,7 +116,7 @@ export const buildSidebarWorkFacts = (ref: SidebarWorkRef, context: FactsContext
     inWork,
     done: !inWork && topFacts.some((facts) => facts.work === 'done'),
     running: all.some((session) => context.live.activeIds.has(session.id)),
-    needsAnswer: all.some((session) => context.live.blockingIds.has(session.id)),
+    needsAnswer: all.some((session) => context.live.blockingIds.has(session.id)) || topFacts.some((facts) => facts.openLeadQuestion),
     unread: top.some((session) => context.live.unreadIds.has(session.id)),
     failed: top.some((session) => context.live.failedIds.has(session.id)),
     looksDone: topFacts.some((facts) => facts.looksDone),
