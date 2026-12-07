@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { PluginPane } from '@/components/layout/PluginPane';
 import type { SidebarPeek } from '@/components/layout/useSidebarPeek';
 import { SessionSidebar } from '@/components/session/SessionSidebar';
+import { SidebarFooter } from '@/components/session/sidebar/shell/SidebarFooter';
+import { useUIStore } from '@/stores/useUIStore';
 
 import { INBOX_PANEL_MODE, useInboxSidebarAvailability } from './inboxGuest';
 import { SidebarViewToggle } from './SidebarViewToggle';
@@ -11,6 +13,10 @@ import { useForkSidebarViewStore } from './sidebarView';
 import { useForkShortcuts } from './useForkShortcuts';
 import { useInboxFrameFocus } from './useInboxFrameFocus';
 import { useInboxPeekGuard } from './useInboxPeekGuard';
+import { useSessionSearchSwitch } from './useSessionSearchSwitch';
+
+const openSettings = () => useUIStore.getState().setSettingsDialogOpen(true);
+const noUpdateFromSidebar = () => {};
 
 type ForkSidebarBodyProps = {
   isSidebarOpen: boolean;
@@ -29,6 +35,7 @@ export const ForkSidebarBody: React.FC<ForkSidebarBodyProps> = ({ isSidebarOpen,
   useForkShortcuts(availability === 'available');
   useInboxPeekGuard(view === 'inbox', peek, paneRef);
   useInboxFrameFocus(view === 'inbox' && isVisible, paneRef);
+  useSessionSearchSwitch(view === 'inbox');
 
   return (
     <>
@@ -42,8 +49,11 @@ export const ForkSidebarBody: React.FC<ForkSidebarBodyProps> = ({ isSidebarOpen,
         />
       </div>
       {view === 'inbox' ? (
-        <div ref={paneRef} data-fork-inbox-pane="" className="h-full">
-          <PluginPane mode={INBOX_PANEL_MODE} item={null} />
+        <div className="flex h-full flex-col">
+          <div ref={paneRef} data-fork-inbox-pane="" className="min-h-0 flex-1">
+            <PluginPane mode={INBOX_PANEL_MODE} item={null} />
+          </div>
+          <SidebarFooter onOpenSettings={openSettings} onOpenUpdate={noUpdateFromSidebar} showUpdateButton={false} />
         </div>
       ) : null}
       {availability === 'available' && listControlsSlot ? createPortal(<SidebarViewToggle />, listControlsSlot) : null}
