@@ -34,6 +34,10 @@ Upstream hooks:
   facts). Its test is `leadQuestionNeedsAnswer.test.ts` here, so upstream tests
   stay untouched.
 
+The fork's Electron edits (app name, bundle id, updates off), its update
+routine, the smoke test and how to install and roll back are in
+`fork/README.md` at the repository root.
+
 ## Invariants
 
 - `SessionSidebar` stays mounted in both views. It owns `NewWorktreeDialog`,
