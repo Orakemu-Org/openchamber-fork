@@ -1,0 +1,140 @@
+# OpenChamber Inbox (personal fork)
+
+A personal fork of OpenChamber that shows the Inbox extension as a second view
+of the left sidebar, with five fixed keys, and installs as its own app,
+"OpenChamber Inbox". The branch `inbox` holds the fork's commits on top of an
+OpenChamber release tag; `upstream` is the official repository. Nothing here is
+ever pushed.
+
+How the sidebar part works and why: `packages/ui/src/fork/DOCUMENTATION.md`.
+
+## What the fork changes
+
+New files only (no upstream conflicts possible):
+
+- `packages/ui/src/fork/`: the sidebar view, the keys, their tests and notes.
+- `fork/`: this file and `update.sh`.
+
+Upstream files edited (these are where a rebase can conflict):
+
+| File | Edit |
+| --- | --- |
+| `packages/ui/src/components/layout/MainLayout.tsx` | 2 lines: import and mount `ForkSidebarBody` instead of `SessionSidebar` in `LeftSidebar` |
+| `packages/ui/src/components/session/sidebar/sections/workFacts.ts` | a lead's open digest question counts as "needs an answer" |
+| `packages/electron/package.json` | `build.productName` "OpenChamber Inbox", `build.appId` `dev.openchamber.desktop.inbox` |
+| `packages/electron/auto-update.mjs` | `isAutoUpdateSupported` is always false; the update dialog's download refuses |
+
+Two upstream tests fail on purpose and are not run by `update.sh`:
+`packages/electron/scripts/canary-build-config.test.mjs` (expects the official
+`appId`) and `packages/electron/auto-update.test.mjs` (waits for a background
+download that the fork never starts).
+
+### What the fork-owned code depends on upstream
+
+A release that changes one of these can break the fork without a rebase
+conflict, so the smoke test below checks each of them:
+
+| Fork file | Relies on |
+| --- | --- |
+| `ForkSidebarBody.tsx` | `LeftSidebar` passing `isSidebarOpen`, `peek`, `listControlsSlot`; `SessionSidebar` props `isVisible` and `listControlsSlot`; `PluginPane` props `mode` and `item`; `SidebarFooter` props |
+| `SidebarViewToggle.tsx` | the top bar's list-controls slot being a flex row (`order-first` places the button) |
+| `inboxGuest.ts` | `useGuestsStore` (`status`, `guests`), `isGuestActive`, the guest's `entry` |
+| `useForkShortcuts.ts` | `guestSessionActions`, `runGuestSessionAction`, `useGuestActions`, `useSessionMessageRecordsForExport`, `shortcutRegistry.isSuspended()`, `hasActiveSelectionToolbar()`, `useSessionUIStore.currentSessionId`, the toast API |
+| `forkShortcuts.test.ts` | `SHORTCUT_SCHEMA` and `normalizeCombo` (fails if upstream takes one of the five keys) |
+| `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
+| `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
+| `useSessionSearchSwitch.ts` | the window event `openchamber:sidebar-session-search` sent by `mod+k l` |
+| `leadQuestionNeedsAnswer.test.ts` | `buildSidebarWorkFacts`, `getLeadDigest` and the lead metadata shape |
+
+## Updating the fork
+
+```sh
+cd ~/Developer/openchamber-fork
+fork/update.sh --check   # is there a newer release, and would the rebase conflict?
+fork/update.sh           # rebase, install, checks, fork tests, build
+```
+
+`update.sh` refuses to run with uncommitted changes. On a new release it keeps
+the current fork as branch `inbox-backup-<old tag>`, rebases the fork commits
+onto the new tag, installs with the frozen lockfile and packages at least three
+days old, runs `bun run check:changed -- --base <new tag>` and the fork tests,
+builds the app and prints its path. It never installs, launches or pushes.
+
+On a rebase conflict it stops and says so. Resolve the files, then
+`git add <file> && git rebase --continue`, and finish with
+`fork/update.sh --build` (install, checks, tests and build without rebasing).
+To give up: `git rebase --abort`; the backup branch stays either way.
+
+Measured once on this Mac, moving the fork commits from 2.8.2 to 2.9.0: no
+conflicts, nothing done by hand; rebase 1 s, install 3 s (packages cached),
+checks 20 s, fork tests under 1 s, build about 2 minutes (125 s, of which 28 s
+downloading Electron the first time). Build in a checkout under your home
+folder: electron-builder refuses to package from `/tmp` ("denied access to
+system or unsafe path").
+
+## Installing and rolling back
+
+The fork and the official app share OpenChamber's data (`~/.config/openchamber`)
+and must never run at the same time: quit one before opening the other.
+
+Install or update:
+
+1. Quit OpenChamber and OpenChamber Inbox.
+2. In `/Applications`, rename an existing `OpenChamber Inbox.app` to
+   `OpenChamber Inbox (previous).app`.
+3. `ditto "<path printed by update.sh>" "/Applications/OpenChamber Inbox.app"`
+4. Open it. It is ad-hoc signed and not notarized; a copy built on this Mac
+   opens normally, a copied-in one may need right-click > Open once.
+
+Smoke test after each update (the original spike criteria):
+
+- [ ] The toggle button at the top of the sidebar switches between Sessions and
+      Inbox; its tooltip names ⌃⌥I.
+- [ ] The Inbox fills the sidebar's height and width.
+- [ ] `⌘B` closes and reopens the sidebar; the Inbox is drawn right away, not blank.
+- [ ] With the sidebar closed, hovering the left edge peeks it; moving into the
+      Inbox keeps it open; moving out to the chat closes it.
+- [ ] Clicking into the Inbox and pressing `j`/`k`/`?` acts in the Inbox.
+- [ ] `Esc` in the Inbox with nothing open gives the keyboard back: `⌘B` works again.
+- [ ] From the chat: ⌃⌥I switches the view, ⌃⌥F focuses the Inbox, and with a
+      session open ⌃⌥N, ⌃⌥S and ⌃⌥E answer with the Inbox's toasts.
+- [ ] The Inbox panel can be open on the right rail at the same time.
+- [ ] In the Inbox view the Settings gear at the bottom opens Settings, and
+      `⌘K L` switches to Sessions with the search field focused.
+- [ ] "New worktree" from the command palette opens while the Inbox shows.
+- [ ] Pausing Inbox in Settings → Extensions falls back to Sessions; enabling it
+      brings the Inbox back.
+- [ ] Light and dark themes both look right.
+
+Roll back to the previous fork: quit it, delete `/Applications/OpenChamber Inbox.app`,
+rename `OpenChamber Inbox (previous).app` back. The previous source is the
+`inbox-backup-<tag>` branch.
+
+Back to the official app: quit OpenChamber Inbox and open OpenChamber. Its
+data is the same, so sessions and settings are where they were. Things the
+two apps share or hand over (see the identity notes below) settle themselves
+on the official app's first launch. To remove the fork completely, delete
+`/Applications/OpenChamber Inbox.app`; the fork keeps no data of its own beyond
+the sidebar view choice in the app's local storage.
+
+### Identity notes: what still collides with the official app
+
+The fork has its own bundle id (`dev.openchamber.desktop.inbox`), app name,
+notification helper (`dev.openchamber.desktop.inbox.notifications`) and
+background-server LaunchAgent (`dev.openchamber.desktop.inbox.server`), and it
+never downloads official updates. It still shares, because the code names them
+from the hard-coded app name "OpenChamber" (`entry.mjs` calls
+`app.setName('OpenChamber')`) or from the shared data folder:
+
+- **User data folder** `~/Library/Application Support/OpenChamber`: window
+  state, local storage, the single-instance lock and the background server's
+  control socket. The lock keeps both apps from running at once. The server
+  handover works: each app replaces a background server that is not its own
+  build when it starts.
+- **Logs** in `~/Library/Logs/OpenChamber`.
+- **Server port**: both read `desktopLocalPort` from `~/.config/openchamber/settings.json`.
+- **`openchamber://` links**: each app makes itself the handler when it starts,
+  so links open whichever app ran last.
+- **Login items**: if "keep the server running" or "open at login" is on in
+  both apps, both register at login and their servers replace each other.
+  Turn these on in one app only.
