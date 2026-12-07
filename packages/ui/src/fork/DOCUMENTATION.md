@@ -21,6 +21,8 @@ rebase onto a new release touches as few upstream lines as possible.
   listener.
 - `useInboxFrameFocus.ts`, `useInboxPeekGuard.ts`: frame focus for the focus
   key, and hover peek over a frame.
+- `useSessionSearchSwitch.ts`: `mod+k l` (open session list) while the Inbox
+  shows.
 
 Upstream hooks:
 
@@ -42,6 +44,14 @@ Upstream hooks:
   list-controls slot, so its controls render inside its
   own hidden header instead of above the Inbox. In the sessions view the
   wrapper is `display: contents`, so its layout is exactly upstream's.
+- The Inbox view keeps the sidebar footer: it renders upstream's
+  `SidebarFooter` (Settings gear and instance menu) under the pane, because
+  the session list's own footer is hidden with the list. Its update button is
+  off; the fork is updated by `fork/update.sh`, not by the app.
+- `mod+k l` sends `openchamber:sidebar-session-search`, which the session list
+  only listens for while it is visible. While the Inbox shows, the fork catches
+  the event, switches to Sessions, and sends it again once the list's listener
+  is back, so the search field still gets focus.
 - The Inbox pane mounts `PluginPane` with `item={null}`, so it never takes an
   item parked for the rail panel. The rail panel of the same extension runs in
   its own frame next to it.
