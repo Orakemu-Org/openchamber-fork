@@ -21,7 +21,7 @@ import { PluginPane } from './PluginPane';
 import { useGuestPages } from '@/hooks/useGuestSurfaces';
 import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
-import { SessionSidebar } from '@/components/session/SessionSidebar';
+import { ForkSidebarBody } from '@/fork/ForkSidebarBody';
 import { SessionDialogs } from '@/components/session/SessionDialogs';
 import { LeadAppearanceHost } from '@/components/session/LeadAppearance';
 import { SpaceActionsSheet, SpaceDeleteDialog } from '@/components/session/spaces/SpaceActions';
@@ -90,7 +90,7 @@ const LeftSidebar = React.memo<{ isMobile: boolean }>(({ isMobile }) => {
             topBar={<SidebarTopBar actionsSlotRef={setListControlsSlot} />}
             peek={peek}
         >
-            <SessionSidebar isVisible={isSidebarOpen || peek.state !== false} listControlsSlot={listControlsSlot} />
+            <ForkSidebarBody isSidebarOpen={isSidebarOpen} peek={peek} listControlsSlot={listControlsSlot} isMobile={isMobile} />
         </Sidebar>
     );
 });
