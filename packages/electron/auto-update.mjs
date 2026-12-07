@@ -11,8 +11,10 @@ const canApplyDesktopUpdate = (app, platform = process.platform) => (
   && (platform !== 'darwin' || typeof app.isInApplicationsFolder !== 'function' || app.isInApplicationsFolder())
 );
 
+const FORK_UPDATES_COME_FROM_FORK_UPDATE_SCRIPT = true;
+
 export const isAutoUpdateSupported = ({ app, isLinuxPackageInstall, platform = process.platform }) => (
-  canApplyDesktopUpdate(app, platform) && !isLinuxPackageInstall?.()
+  !FORK_UPDATES_COME_FROM_FORK_UPDATE_SCRIPT && canApplyDesktopUpdate(app, platform) && !isLinuxPackageInstall?.()
 );
 
 export const startBackgroundDesktopUpdateDownload = ({
@@ -104,6 +106,7 @@ export const downloadDesktopUpdateWithProgress = async ({
   mapUpdaterProgressEvent,
 }) => {
   assertUpdaterCapability({ packaged: app.isPackaged });
+  if (!isAutoUpdateSupported({ app })) throw new Error('This OpenChamber fork is updated with fork/update.sh, not from the app.');
   if (!state.pendingUpdate) throw new Error('No pending update');
   setTaskbarProgress(0.01);
   emitToAllWindows('openchamber:update-progress', mapUpdaterProgressEvent({

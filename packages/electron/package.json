@@ -62,8 +62,8 @@
     "lint": "oxlint -c ../../oxlint.config.ts --report-unused-disable-directives --ignore-pattern 'resources/**' ."
   },
   "build": {
-    "appId": "dev.openchamber.desktop",
-    "productName": "OpenChamber",
+    "appId": "dev.openchamber.desktop.inbox",
+    "productName": "OpenChamber Inbox",
     "asarUnpack": [
       "node_modules/7zip-bin/win/**/*",
       "node_modules/@openchamber/web/build/server/built-in-extensions/**/*",
