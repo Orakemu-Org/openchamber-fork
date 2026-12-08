@@ -191,7 +191,7 @@ const SHORTCUT_GROUPS = {
       customizable: true,
       settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.permission_deny.label',
     },
-    { id: 'abort_run', defaultBinding: 'escape', customizable: false },
+    { id: 'abort_run', defaultBinding: 'ctrl+alt+x', customizable: false },
     {
       id: 'background_session_work',
       defaultBinding: 'mod+shift+b',

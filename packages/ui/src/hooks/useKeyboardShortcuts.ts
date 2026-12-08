@@ -327,10 +327,6 @@ export const useKeyboardShortcuts = () => {
       }
       window.dispatchEvent(new CustomEvent('openchamber:dictation-toggle'));
     },
-    abort_run: () => {
-      if (sessionPhase === 'idle' || !currentSessionId) return false;
-      void stopCurrentOperation(currentSessionId);
-    },
   });
 
   function navigateSessionHistoryByShortcut(event: KeyboardEvent, delta: -1 | 1): boolean | void {
