@@ -287,8 +287,8 @@ fork's phone screens: it opens on the Inbox home, the sessions drawer has an
 Inbox view, and a Home button sits in the thread's composer. It installs beside
 the official OpenChamber app and shares nothing with it: its own bundle ids,
 App Group, link scheme (`openchamber-inbox://`) and keychain items. Signing and
-installing happen in Xcode, on your account; nothing in this repository signs
-or talks to Apple.
+installing happen on your account: only `fork/ios-install.sh` signs and talks
+to Apple, when you run it, and Xcode does when you press Run.
 
 You need a Mac with Xcode, CocoaPods and bun, an iPhone with a cable, and a
 paid Apple Developer Program membership: the app and its widget and share
@@ -311,19 +311,28 @@ team's builds stop working after seven days.
    takes the push entitlement out. The originals wait in `fork/.ios-device/`;
    `fork/ios-device.sh undo` puts them back and `status` says which is on.
    Never commit these changes.
-4. **Build the web part**: `bun run mobile:sync`.
-5. **Open the project**: `open packages/mobile/ios/App/App.xcworkspace`. For
-   each of the four targets, Signing & Capabilities should show "Automatically
-   manage signing" with your team; Xcode creates the App IDs, the App Group and
-   the profiles on first build.
-6. **Register the phone**: plug it in, trust the Mac on the phone, turn on
-   Settings > Privacy & Security > Developer Mode (the phone restarts), then pick
-   it as the run destination in Xcode's toolbar. Xcode adds it to your account.
-7. **Build and run**: Product > Run (⌘R). If the phone says "Untrusted
+4. **Get the phone ready**: plug it in, trust the Mac on the phone, and turn on
+   Settings > Privacy & Security > Developer Mode (the phone restarts).
+5. **Build and install**: `fork/ios-install.sh`. It runs `bun run mobile:sync`,
+   builds the Release configuration, lets Xcode's signing create the App IDs, the
+   App Group and the profiles on your team and register the phone, installs the
+   app with `devicectl`, and ends with the bundle id it installed. With several
+   phones paired, add `--device <udid>`; `--no-sync` skips the web build. The
+   build log is in `$TMPDIR/openchamber-inbox-ios`. If the phone says "Untrusted
    Developer", trust your certificate in Settings > General > VPN & Device
    Management.
-8. **Connect to the Mac**: through Tailscale, or with a pairing code; see
+6. **Connect to the Mac**: through Tailscale, or with a pairing code; see
    "Reaching the Mac from the phone" below.
+
+After the first time, a new build is only step 5.
+
+**With Xcode instead of the script**: `bun run mobile:sync`, then
+`open packages/mobile/ios/App/App.xcworkspace`. Each of the four targets shows
+"Automatically manage signing" with your team under Signing & Capabilities;
+pick the iPhone as the run destination and press Run (⌘R).
+
+`fork/ios-install.sh --simulator <udid>` builds the same app without signing and
+installs it on a simulator, to try the script without the phone.
 
 ### Reaching the Mac from the phone
 
@@ -384,10 +393,14 @@ of that.
 ### After a fork update
 
 `fork/update.sh` takes the identity off before it rebases and puts it back at
-the end. Then run `bun run mobile:sync` and ⌘R in Xcode again. If the update
-stops halfway, run `fork/ios-device.sh apply` yourself once it is fixed. A
-build may update `packages/mobile/ios/App/Podfile.lock`; restore it with
-`git checkout -- packages/mobile/ios/App/Podfile.lock` before the next update.
+the end. Then run `fork/ios-install.sh` again. If the update stops halfway, run
+`fork/ios-device.sh apply` yourself once it is fixed. `fork/update.sh --check`
+leaves the identity on.
+
+While the identity is on, `git status` lists the files it changed as modified
+(`fork/ios-device.sh status` says how many), all under
+`packages/mobile/ios/App`: the project file, `Info.plist`, the four entitlements
+files, the app icon and nine Swift files. That is expected; never stage them.
 
 ### What does not work, and why
 
