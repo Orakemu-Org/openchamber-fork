@@ -82,9 +82,14 @@ export type ServiceSessionStart = {
   model?: string;
   variant?: string;
   agent?: string;
+  lead?: boolean;
+  worktree?: string;
+  branch?: string;
+  folder?: string;
+  link?: { url: string; title: string; kind: 'change' | 'issue'; identifier?: string };
 };
 
-export type ServiceSessionStarted = { sessionId: string; directory: string | null };
+export type ServiceSessionStarted = { sessionId: string; directory: string | null; linked?: boolean };
 export type ServiceSessionSent = { sent: true };
 export type ServiceSessionStatus = { status: 'idle' | 'busy' | 'waiting' };
 export type ServiceSessionReply = { reply: string | null };

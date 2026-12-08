@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { GUEST_ATTACH_TITLE_MAX, GUEST_ATTACH_URL_MAX } from './contract.ts';
 import { GUEST_TONES } from './manifest.ts';
 import { isHttpsUrl } from './parse.ts';
 import { GUEST_STATUS_VIEW_ICON } from './status-view.ts';
@@ -47,6 +48,16 @@ export const serviceHostCallSchema = z.discriminatedUnion('method', [
       model: shortText.optional(),
       variant: shortText.optional(),
       agent: shortText.optional(),
+      lead: z.boolean().optional(),
+      worktree: shortText.optional(),
+      branch: shortText.optional(),
+      folder: shortText.optional(),
+      link: z.object({
+        url: z.string().trim().max(GUEST_ATTACH_URL_MAX).refine(isHttpsUrl),
+        title: z.string().trim().min(1).max(GUEST_ATTACH_TITLE_MAX),
+        kind: z.enum(['change', 'issue']),
+        identifier: z.string().trim().min(1).max(64).optional(),
+      }).strict().optional(),
     }).strict().refine((input) => !(input.projectId && input.directory), { message: 'Give projectId or directory, not both' }),
   }).strict(),
   z.object({ method: z.literal('sessions.send'), input: z.object({ sessionId, prompt }).strict() }).strict(),

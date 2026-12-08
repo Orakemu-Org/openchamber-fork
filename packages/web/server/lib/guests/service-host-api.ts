@@ -13,14 +13,16 @@ import { z } from 'zod';
 import type { GuestRecord } from './contracts.js';
 import type { HostCallbackRoute } from './host-callback.js';
 import type { createOpenChamberControlService } from '../openchamber-control/service.js';
-import type { SessionControlExecute, SessionReadAction } from '../openchamber-control/contracts.js';
+import type { ControlInput, SessionControlExecute, SessionReadAction } from '../openchamber-control/contracts.js';
+import type { createSessionLinker } from '../openchamber-sessions/session-link.js';
 import type { createGuestInstructions } from './instructions.js';
 import type { createGuestMarks } from './marks.js';
 import { ProviderAccountsError, type createProviderAccounts } from './provider-accounts.js';
 import { hasErrorMessage } from './input-guards.js';
 
 export type ServiceHostControl = Pick<ReturnType<typeof createOpenChamberControlService>,
-  'resolveSessionDirectory' | 'stopSession' | 'answerPermission' | 'answerForm' | 'dismissOpenForms'> & { execute: SessionControlExecute };
+  'resolveSessionDirectory' | 'stopSession' | 'answerPermission' | 'answerForm' | 'dismissOpenForms'>
+  & { execute: SessionControlExecute & ((action: 'session.link', input: ControlInput) => ReturnType<ReturnType<typeof createSessionLinker>['link']>) };
 
 export interface ServiceHostApiOptions {
   listGuests: () => Promise<GuestRecord[]>;
@@ -138,8 +140,17 @@ export const createServiceHostApi = ({ listGuests, control, instructions, readSe
         const refused = needs(guest, 'sessionControl');
         if (refused) return refused;
         if (!mayPrompt(guest.id)) return tooManyPrompts();
-        const result = await control.execute('session.create', input, undefined, { startedByExtension: guest.id });
-        return ok({ sessionId: result.sessionId, directory: result.directory ?? null });
+        const { link, ...create } = input;
+        const result = await control.execute('session.create', create, undefined, { startedByExtension: guest.id });
+        const started = { sessionId: result.sessionId, directory: result.directory ?? null };
+        if (!link) return ok(started);
+        try {
+          await control.execute('session.link', { sessionId: result.sessionId, directory: result.directory, link });
+          return ok({ ...started, linked: true });
+        } catch (error) {
+          console.warn('[service-host] linking a started session failed:', hasErrorMessage(error) ? error.message : error);
+          return ok({ ...started, linked: false });
+        }
       }
       case 'sessions.send': {
         const refused = needs(guest, 'sessionControl');
