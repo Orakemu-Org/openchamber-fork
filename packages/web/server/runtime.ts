@@ -131,7 +131,7 @@ import { createHiddenSessionRegistry } from './lib/opencode/hidden-sessions.js';
 import { createSessionIndexRuntime } from './lib/session-index/runtime.js';
 import { createQuietCompaction } from './lib/event-stream/quiet-compaction.js';
 import { runCliEntryIfMain } from './lib/server-frame/cli-entry-runtime.js';
-import { registerNotificationRoutes } from './lib/notifications/routes.js';
+import { registerNotificationRoutes } from './lib/notifications/routes.js'; import { createApnsSplitFork } from './lib/notifications/apns-split.fork.js';
 import { createNotificationEmitterRuntime } from './lib/notifications/emitter-runtime.js';
 import { createNotificationTriggerRuntime } from './lib/notifications/runtime.js';
 import { createPushRuntime } from './lib/notifications/push-runtime.js';
@@ -632,7 +632,7 @@ const relayKeyStore = createRelayKeyStore({
   readSettingsStrict: readSettingsFromDiskStrict,
 });
 
-const apnsRuntime = createApnsRuntime({
+const apnsRuntime = createApnsSplitFork(createApnsRuntime, {
   fsPromises,
   path,
   crypto,
