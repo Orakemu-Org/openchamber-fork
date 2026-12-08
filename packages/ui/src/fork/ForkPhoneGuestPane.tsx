@@ -12,7 +12,10 @@ type PaneProps = React.ComponentProps<typeof PluginPane>;
 const BackToThread: React.FC<{ title: string }> = ({ title }) => {
   const shown = title.trim() || 'Untitled thread';
   return (
-    <div className="flex shrink-0 items-center px-3.5 py-1 [.oc-keyboard-open_&]:hidden">
+    <div
+      className="flex shrink-0 items-center px-3.5 pt-1 [.oc-keyboard-open_&]:hidden"
+      style={{ paddingBottom: 'calc(var(--oc-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 4px)' }}
+    >
       <button
         type="button"
         aria-label={`Back to thread: ${shown}`}
