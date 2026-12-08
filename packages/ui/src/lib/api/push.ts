@@ -17,6 +17,7 @@ export interface ApnsTokenPayload {
   platform?: string;
   environment?: 'sandbox' | 'production';
   pushKey?: string;
+  topic?: string;
 }
 
 export interface PushAPI {
