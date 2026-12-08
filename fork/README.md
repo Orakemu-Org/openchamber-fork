@@ -13,7 +13,7 @@ How the sidebar part works and why: `packages/ui/src/fork/DOCUMENTATION.md`.
 New files only (no upstream conflicts possible):
 
 - `packages/ui/src/fork/`: the sidebar view, the keys, their tests and notes.
-- `fork/`: this file and `update.sh`.
+- `fork/`: this file, `update.sh` and `install.sh`.
 
 Upstream files edited (these are where a rebase can conflict):
 
@@ -43,6 +43,8 @@ conflict, so the smoke test below checks each of them:
 | `forkShortcuts.test.ts` | `SHORTCUT_SCHEMA` and `normalizeCombo` (fails if upstream takes one of the five keys) |
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
 | `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
+| `forkFocus.ts` | `focusChatInput` (the chat's message box), `useUIStore.setSidebarOpen` |
+| `inboxFrameChannel.ts` | `PluginPane` titling its `iframe` with the guest's name (the rail's Inbox frame); the frame's `contentWindow` being the sender of the Inbox's `postMessage`; `zod` in `packages/ui` |
 | `useSessionSearchSwitch.ts` | the window event `openchamber:sidebar-session-search` sent by `mod+k l` |
 | `leadQuestionNeedsAnswer.test.ts` | `buildSidebarWorkFacts`, `getLeadDigest` and the lead metadata shape |
 
@@ -77,27 +79,56 @@ system or unsafe path").
 The fork and the official app share OpenChamber's data (`~/.config/openchamber`)
 and must never run at the same time: quit one before opening the other.
 
-Install or update:
+Install or update, from Terminal after `update.sh` built the app:
 
-1. Quit OpenChamber and OpenChamber Inbox.
-2. In `/Applications`, rename an existing `OpenChamber Inbox.app` to
-   `OpenChamber Inbox (previous).app`.
-3. `ditto "<path printed by update.sh>" "/Applications/OpenChamber Inbox.app"`
-4. Open it. It is ad-hoc signed and not notarized; a copy built on this Mac
-   opens normally, a copied-in one may need right-click > Open once.
+```sh
+cd ~/Developer/openchamber-fork
+fork/install.sh --dry-run   # what it would do; changes nothing
+fork/install.sh
+```
+
+`install.sh` stops while the official OpenChamber runs. It asks OpenChamber
+Inbox to quit and waits up to 60 s for it to exit; if the app does not quit (an
+open dialog, say), it stops without changing anything. It never force-quits.
+Then it copies the newest `OpenChamber Inbox.app` under
+`packages/electron/dist` next to the installed one, keeps the installed app as
+`OpenChamber Inbox (previous).app` (replacing an older one), puts the new copy
+in place, opens it and prints the rollback steps. A failed copy or rename
+leaves the installed app as it was. It refuses any bundle in those places whose
+bundle id is not `dev.openchamber.desktop.inbox`, and it touches nothing else:
+not the official app, not the data folders.
+
+The app is ad-hoc signed and not notarized; a copy built on this Mac opens
+normally, a copied-in one may need right-click > Open once.
+
+By hand, the same steps are: quit both apps; in `/Applications` rename
+`OpenChamber Inbox.app` to `OpenChamber Inbox (previous).app`;
+`ditto "<path printed by update.sh>" "/Applications/OpenChamber Inbox.app"`;
+open it.
 
 Smoke test after each update (the original spike criteria):
 
 - [ ] The toggle button at the top of the sidebar switches between Sessions and
-      Inbox; its tooltip names ⌃⌥I.
+      Inbox; its tooltip names ⌃⌥F.
 - [ ] The Inbox fills the sidebar's height and width.
 - [ ] `⌘B` closes and reopens the sidebar; the Inbox is drawn right away, not blank.
 - [ ] With the sidebar closed, hovering the left edge peeks it; moving into the
       Inbox keeps it open; moving out to the chat closes it.
 - [ ] Clicking into the Inbox and pressing `j`/`k`/`?` acts in the Inbox.
-- [ ] `Esc` in the Inbox with nothing open gives the keyboard back: `⌘B` works again.
-- [ ] From the chat: ⌃⌥I switches the view, ⌃⌥F focuses the Inbox, and with a
-      session open ⌃⌥N, ⌃⌥S and ⌃⌥E answer with the Inbox's toasts.
+- [ ] `Esc` in the Inbox with nothing open gives the keyboard back: typing
+      right away lands in the chat's message box, and `⌘B` works again.
+- [ ] From the chat: ⌃⌥I shows and focuses the Inbox (opening the sidebar);
+      ⌃⌥I again gives the keyboard back to the message box.
+- [ ] ⌃⌥F switches Sessions/Inbox from the chat and from inside the Inbox; when
+      it lands on Sessions, typing goes to the message box.
+- [ ] With a session open, ⌃⌥N, ⌃⌥S and ⌃⌥E answer with the Inbox's toasts;
+      after ⌃⌥N the Inbox selects the card of the session it opened.
+- [ ] `Enter` or `n` in the Inbox opens a session and typing goes to its
+      message box.
+- [ ] A tile with a linked item shows its icon and identifier at the end of the
+      second line; clicking it or pressing `o` opens the link, not the session.
+- [ ] Hovering a tile's action button shows its name and key; hovering a tile
+      shows the card beside it, in the sidebar and on the right rail.
 - [ ] The Inbox panel can be open on the right rail at the same time.
 - [ ] In the Inbox view the Settings gear at the bottom opens Settings, and
       `⌘K L` switches to Sessions with the search field focused.

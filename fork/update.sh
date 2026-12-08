@@ -135,10 +135,8 @@ cat <<EOF
 Done. The fork is now on $NEW (previous fork: branch $BACKUP).
 New app: $APP
 
-Install it by hand (fork/README.md, "Installing and rolling back"):
-  1. Quit OpenChamber and OpenChamber Inbox.
-  2. In /Applications, rename the current "OpenChamber Inbox.app" to "OpenChamber Inbox (previous).app".
-  3. Copy the new app:  ditto "$APP" "/Applications/OpenChamber Inbox.app"
-  4. Open it (first time: right-click > Open, since it is not notarized).
+Install it from Terminal (fork/README.md, "Installing and rolling back"):
+  fork/install.sh --dry-run   # what it would do
+  fork/install.sh             # quits OpenChamber Inbox, keeps the old copy as "(previous)", installs, opens
 Then run the smoke test in fork/README.md.
 EOF
