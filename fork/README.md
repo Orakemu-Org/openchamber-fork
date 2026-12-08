@@ -184,6 +184,16 @@ Smoke test after each update (the original spike criteria):
 - [ ] Escape from the empty message box goes home; not with text in it, and
       not with Settings, the palette or another page open. Both home settings
       (the Inbox's Settings, "Home") take effect.
+- [ ] Home takes the keyboard on arrival, with no click: after each way in,
+      `c` opens the new-thread flow on the board (not in the hidden sidebar) and
+      `j`/`k`/`h`/`l` move the board's cursor. The ways in: ⌃⌥H from the message
+      box; ⌃⌥H with the sidebar Inbox focused; Esc from the empty message box;
+      Esc twice starting in the sidebar Inbox; app launch; archiving the last
+      open session; ⌃⌥H again after opening a card from the board. (Inbox 4.1
+      does this from the extension; with an older Inbox the hidden sidebar
+      frame keeps the keys.)
+- [ ] With the sidebar Inbox focused, closing the sidebar (⌘B) hands the keys
+      to the message box; the hidden Inbox does nothing with them.
 - [ ] Pausing Inbox in Settings → Extensions falls back to Sessions; enabling it
       brings the Inbox back.
 - [ ] Light and dark themes both look right.
