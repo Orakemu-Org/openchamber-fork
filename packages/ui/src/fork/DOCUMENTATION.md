@@ -212,10 +212,13 @@ iPhone app are in `fork/README.md` at the repository root.
   filtering included). A name OpenCode cannot resolve becomes the composer's
   hidden instruction sentence, also on "Skill not found". Text without `$` (or
   its full-width forms) sends exactly as before.
-- Home opens at launch (setting on) once the Inbox is available and the
-  last-session restore has settled: a session is open, or none was remembered,
-  or the loaded session list no longer has it, so the restore cannot close home
-  afterwards. It also opens when no session is left open (the current session
+- Home opens at launch (setting on) once the Inbox is available. On the
+  desktop it also waits for the last-session restore to settle: a session is
+  open, or none was remembered, or the loaded session list no longer has it,
+  because `MainLayout` closes every page when a session is selected and the
+  restore would close home afterwards. The phone does not wait: nothing in
+  `MobileApp` closes the page on a selection, so the restored thread opens
+  under home. It also opens when no session is left open (the current session
   goes away in an update that opens no draft of the owner's; the automatic
   draft comes later; with home already open it stays), and on `mod+h`
   from anywhere, the Inbox frames included (off macOS, Ctrl+H in a focused

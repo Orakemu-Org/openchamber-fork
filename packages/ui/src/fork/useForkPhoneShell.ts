@@ -15,7 +15,7 @@ export const homeOnReturn = (scene: { openAtLaunch: boolean; homeOpen: boolean; 
 
 export const useForkPhoneShell = () => {
   const available = useInboxOnPhone();
-  useForkHome(available, noKeysOwnedElsewhere);
+  useForkHome(available, noKeysOwnedElsewhere, false);
   const noPane = React.useRef<HTMLElement | null>(null);
   useInboxFrameChannel(available, noPane, 'phone');
 
