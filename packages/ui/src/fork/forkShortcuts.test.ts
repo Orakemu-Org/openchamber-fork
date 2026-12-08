@@ -4,6 +4,7 @@ import { Window } from 'happy-dom';
 import { normalizeCombo, SHORTCUT_SCHEMA } from '@/lib/shortcuts';
 
 import { FORK_SHORTCUTS, matchForkShortcut, matchTakenOverShortcut, TAKEN_OVER_SHORTCUTS } from './forkShortcuts';
+import { isModifierAlone, NUMBER_PREFIX, numberOf } from './inboxNumbers';
 
 type Press = { key: string; code: string; ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean };
 
@@ -48,6 +49,7 @@ describe('fork shortcuts', () => {
     expect(matchForkShortcut(press({ key: 'ƒ', code: 'KeyF', ctrl: true, alt: true }))).toBe('toggle-view');
     expect(matchForkShortcut(press({ key: 'ß', code: 'KeyS', ctrl: true, alt: true }))).toBe('snooze-card');
     expect(matchForkShortcut(press({ key: '´', code: 'KeyE', ctrl: true, alt: true }))).toBe('settle-card');
+    expect(matchForkShortcut(press({ key: '∂', code: 'KeyD', ctrl: true, alt: true }))).toBe('mark-handled');
   });
 
   test('tells mod+. and mod+shift+. apart by Shift, with mod as the host defines it', () => {
@@ -83,6 +85,23 @@ describe('fork shortcuts', () => {
     expect(withMod({ key: 'N', code: 'KeyN', shift: true })).toEqual(['new-thread']);
     expect(withMod({ key: 'n', code: 'KeyN' })).toEqual([]);
     expect(matchTakenOverShortcut(press({ key: 'N', code: 'KeyN', shift: true }))).toBeNull();
+  });
+
+  test('takes over mod+1…9 deliberately: upstream still switches session tabs with the bare mod prefix', () => {
+    const tabs = SHORTCUT_SCHEMA.find((action) => action.id === NUMBER_PREFIX.upstreamAction);
+    expect(tabs?.defaultBinding).toBe(NUMBER_PREFIX.combo);
+    expect(tabs?.prefixStyle).toBe(true);
+    // Here, as off macOS, mod is Control.
+    expect(numberOf(press({ key: '3', code: 'Digit3', ctrl: true }))).toBe(3);
+    expect(numberOf(press({ key: '9', code: 'Digit9', ctrl: true }))).toBe(9);
+    expect(numberOf(press({ key: '0', code: 'Digit0', ctrl: true }))).toBeNull();
+    expect(numberOf(press({ key: '#', code: 'Digit3', ctrl: true, shift: true }))).toBeNull();
+    expect(numberOf(press({ key: '3', code: 'Digit3', ctrl: true, alt: true }))).toBeNull();
+    expect(numberOf(press({ key: '3', code: 'Digit3' }))).toBeNull();
+    expect(isModifierAlone({ key: 'Meta', shiftKey: false, altKey: false, ctrlKey: false, metaKey: true }, true)).toBe(true);
+    expect(isModifierAlone({ key: 'Meta', shiftKey: true, altKey: false, ctrlKey: false, metaKey: true }, true)).toBe(false);
+    expect(isModifierAlone({ key: 'Control', shiftKey: false, altKey: false, ctrlKey: true, metaKey: false }, false)).toBe(true);
+    expect(isModifierAlone({ key: 'Control', shiftKey: false, altKey: false, ctrlKey: true, metaKey: false }, true)).toBe(false);
   });
 
   test('goes home on mod+h, no longer on ctrl+alt+h, and leaves Ctrl+H to a focused terminal', () => {

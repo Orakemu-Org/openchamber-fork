@@ -18,10 +18,27 @@ rebase onto a new release touches as few upstream lines as possible.
   as the child of `LeftSidebar` in `MainLayout.tsx`.
 - `SidebarViewToggle.tsx`: the switch button, portalled into the sidebar top
   bar's list-controls slot.
-- `forkShortcuts.ts`, `useForkShortcuts.ts`: the five keys and their window
+- `forkShortcuts.ts`, `useForkShortcuts.ts`: the fork's keys and their window
   listener. `⌘.` (`mod+.`) focuses the Inbox, `⌘⇧.` (`mod+shift+.`) runs Next
   needs me, `⌃⌥F` switches between Sessions and Inbox, `⌃⌥S` and `⌃⌥E` snooze and
-  settle the open session's card.
+  settle the open session's card, `⌘H` goes home, and `⌃⌥D` (Inbox 4.5) sends
+  `mark-handled { sessionId }` to a mounted Inbox frame (the visible one, else
+  home's, else the sidebar pane's), with a toast when none is mounted.
+- `inboxNumbers.ts`: `⌘1`…`⌘9` while an Inbox shows (Inbox 4.5). In the capture
+  listener of `useForkShortcuts.ts`, the modifier pressed alone pushes
+  `numbers { held: true }` to the visible Inbox frame (home's frame when home
+  shows, else the sidebar pane on the Inbox view), its release, a blur or any
+  other key `numbers { held: false }`; `mod+digit` pushes `open-number { n }`
+  and stops the event before upstream's `switch_session_tab`. With no Inbox
+  visible nothing is taken.
+- `inboxUsage.ts`: usage limits for the Inbox (4.5). `get-usage` answers the
+  providers ticked in Settings › Usage with their selected models, grouped as
+  `useUsageProviderGroups` does (in plain code: that hook needs React),
+  ticked-but-unconfigured ones as `Not connected`, errors clipped to 160
+  characters with e-mail-like text removed, and never `accountLabel`. It asks
+  the quota store to refresh when the data is missing, older than 3 minutes or
+  `refresh: true` is passed, at most every 15 s, waiting up to 8 s.
+  `open-usage` opens Settings on its Usage page.
 - `forkFocus.ts`: opening the sidebar, switching the view, and giving the
   keyboard back to the chat's message box.
 - `inboxFrameChannel.ts`: the private channel with the Inbox frame. Version 1
@@ -31,8 +48,9 @@ rebase onto a new release touches as few upstream lines as possible.
   `return-focus`, `switch-view`, `list-skills` (a project's skills,
   and the `$name` mentions in a text), `open-draft` (the app's own draft for a
   project, in its folder or a new worktree), `new-thread`, and (Inbox 4.4)
-  `worktree-names`, `rename` and `rename-task`; and one event the fork pushes,
-  `new-thread`.
+  `worktree-names`, `rename` and `rename-task`, and (Inbox 4.5) `get-usage`
+  and `open-usage`; and the events the fork pushes: `new-thread`, and (4.5)
+  `numbers`, `open-number` and `mark-handled`.
 - `inboxNames.ts`: names for the Inbox (4.4). `worktree-names` lists every
   worktree the app knows (`availableWorktreesByProject`) once, by normalized
   folder, with its branch and task title, plus the "name worktrees by branch"
@@ -54,7 +72,8 @@ rebase onto a new release touches as few upstream lines as possible.
   skills, with the composer's own functions.
 - `TAKEN_OVER_SHORTCUTS` in `forkShortcuts.ts`: upstream chords the fork takes
   over. `mod+shift+n` (upstream's `new_chat_worktree`) opens the Inbox with its
-  new-thread flow.
+  new-thread flow. `mod+1`…`mod+9` (upstream's `switch_session_tab`) are taken
+  only while an Inbox shows (`inboxNumbers.ts`).
 - `useInboxFrameFocus.ts`, `useInboxPeekGuard.ts`: frame focus for the focus
   key, and hover peek over a frame.
 - `useSessionSearchSwitch.ts`: `mod+k l` (open session list) while the Inbox
@@ -303,6 +322,24 @@ by the owner's hand or by itself (launch, no session left), which decides
 whether there is a thread to go back to. The Inbox remembering the last current
 session and calling `openSession` was rejected: at launch it would return to
 the restored session, which the owner never chose.
+
+### Why ⌘1…⌘9 are taken only while an Inbox shows
+
+Upstream switches session tabs with the same chords. With an Inbox on screen the
+owner is looking at its tiles, so the numbers mean them; with none visible the
+tabs keep the keys. The fork pushes the modifier state to the frame because a
+frame never sees keys while the host page has the keyboard, so it could not show
+its badges otherwise. The push goes straight to the visible frame
+(`postMessage`), not through the kept-event store, which only reaches the
+sidebar pane.
+
+### Why ⌃⌥D is a channel event and not a manifest action
+
+The other card keys (`⌃⌥S`, `⌃⌥E`) run manifest actions in a hidden frame.
+Adding one would not force re-approval (`guestGrantScope` ignores
+`contributes.actions`), but the Inbox keeps its manifest unchanged across 4.x,
+so the fork hands the key to a mounted Inbox frame instead. When none is
+mounted it says so with a toast.
 
 ### Why the Inbox asks for worktree names and not the SDK
 
