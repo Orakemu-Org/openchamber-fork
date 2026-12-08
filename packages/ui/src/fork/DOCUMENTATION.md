@@ -30,8 +30,19 @@ rebase onto a new release touches as few upstream lines as possible.
   kept event and `homeKey`, the home key the Inbox names on its Home button),
   `return-focus`, `switch-view`, `list-skills` (a project's skills,
   and the `$name` mentions in a text), `open-draft` (the app's own draft for a
-  project, in its folder or a new worktree) and `new-thread`; and one event the
-  fork pushes, `new-thread`.
+  project, in its folder or a new worktree), `new-thread`, and (Inbox 4.4)
+  `worktree-names`, `rename` and `rename-task`; and one event the fork pushes,
+  `new-thread`.
+- `inboxNames.ts`: names for the Inbox (4.4). `worktree-names` lists every
+  worktree the app knows (`availableWorktreesByProject`) once, by normalized
+  folder, with its branch and task title, plus the "name worktrees by branch"
+  setting, so the Inbox names a worktree card as its native row
+  (`useWorktreeWork`). `rename` renames a session with the session store's
+  `updateSessionTitle` (what the sidebar's Rename and the header's
+  `rename_current_session` call); `rename-task` renames a worktree's task with
+  `setGitWorktreeTitle(directory, title, 'user')` (what the worktree row's
+  "Rename" calls). A session or worktree the app does not hold is refused with
+  `NOT_FOUND`; a failed write answers `FAILED`.
 - `home.ts`, `useForkHome.ts`: home, the Inbox's full-screen page as the app's
   start screen. Going home opens the Inbox page, hides the left sidebar (the
   persisted `hiddenByHome` flag says the fork hid it) and focuses the page
@@ -157,7 +168,12 @@ routine, the smoke test and how to install and roll back are in
   goes away in an update that opens no draft of the owner's; the automatic
   draft comes later; with home already open it stays), and on `mod+h`
   from anywhere, the Inbox frames included (off macOS, Ctrl+H in a focused
-  terminal stays the terminal's Backspace). It
+  terminal stays the terminal's Backspace). On home the same key goes back
+  (`toggleHome`, 4.4) to the thread recorded when the owner went home (the key,
+  the channel's `go-home`, Escape): the session is made current again if it is
+  not, and the page closes. Home the app opened by itself (launch, no session
+  left) records none, and a thread archived meanwhile counts as none: then the
+  key changes nothing. It
   closes as every full-screen page does: a session or a draft the owner opens,
   or another page. When it closes, the sidebar comes back if `hiddenByHome` is
   set; opening the sidebar by hand while on home clears the flag. With "open
@@ -277,6 +293,23 @@ and never for the automatic draft. Home remembers the revision when it opens;
 the same revision means the draft is the automatic one. Suppressing the
 automatic draft while home shows was rejected: the chat would stay empty after
 leaving home without a session.
+
+### Why the home toggle lives in the fork and not in the Inbox
+
+The key reaches the app's listener when the host page has the keyboard and the
+Inbox frame when it does; the frame already sends `go-home`. With the rule in
+`toggleHome` both paths share it, and only the fork knows whether home opened
+by the owner's hand or by itself (launch, no session left), which decides
+whether there is a thread to go back to. The Inbox remembering the last current
+session and calling `openSession` was rejected: at launch it would return to
+the restored session, which the owner never chose.
+
+### Why the Inbox asks for worktree names and not the SDK
+
+The SDK's worktree record has a name and a branch but no task title, which is
+what the native worktree row shows. A channel action keeps the change in
+fork-owned code; the Inbox reads the names again now and then instead of a
+pushed event, which would need a store subscription in the fork for little gain.
 
 ### Why home is `mod+h`, taken in the capture phase
 

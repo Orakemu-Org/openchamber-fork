@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { listWorktreeNames } from './inboxNames';
 import { INBOX_FRAME_CHANNEL, inboxFrameHello, inboxFrameMessageSchema, inboxFrameRequestSchema, isInboxFrame } from './inboxFrameChannel';
 
 type PostedMessage = Record<string, string | number | boolean> | string | null;
@@ -52,6 +53,13 @@ describe('Inbox frame channel, version 2', () => {
     expect(request({ action: 'home-settings', payload: { set: { escapeGoesHome: false } } }).success).toBe(true);
     expect(request({ action: 'home-settings', payload: { set: { escapeGoesHome: 'no' } } }).success).toBe(false);
     expect(request({ action: 'home-settings', payload: { set: { other: true } } }).success).toBe(false);
+    expect(request({ action: 'worktree-names' }).success).toBe(true);
+    expect(request({ action: 'rename', payload: { sessionId: 'ses_1', title: 'Fix the parser' } }).success).toBe(true);
+    expect(request({ action: 'rename-task', payload: { directory: '/work/a-wt', title: 'Parser' } }).success).toBe(true);
+    expect(request({ action: 'rename', payload: { sessionId: 'ses_1', title: '   ' } }).success).toBe(false);
+    expect(request({ action: 'rename', payload: { sessionId: 'ses_1', title: 'x'.repeat(201) } }).success).toBe(false);
+    expect(request({ action: 'rename', payload: { sessionId: 'ses_1' } }).success).toBe(false);
+    expect(request({ action: 'rename-task', payload: { directory: '/work/a-wt', title: 'Parser', by: 'agent' } }).success).toBe(false);
   });
 
   test('refuses anything else: no id, unknown action, extra keys, a wrong payload, version 1 shapes', () => {
@@ -65,7 +73,21 @@ describe('Inbox frame channel, version 2', () => {
   });
 
   test('hello names the version and every action', () => {
-    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings'], pending: [], homeKey: 'mod+h' });
+    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names'], pending: [], homeKey: 'mod+h' });
     expect(inboxFrameHello(['new-thread']).pending).toEqual(['new-thread']);
+  });
+});
+
+describe('worktree names for the Inbox', () => {
+  test('lists each worktree once by its normalized folder, with its branch and task title', () => {
+    const worktree = (path: string, branch: string, title: string | undefined) => ({ path, projectDirectory: '/work/a', branch, label: branch, title });
+    const names = listWorktreeNames(new Map([
+      ['/work/a', [worktree('/work/a-wt/', 'fix-parser', ' Fix the parser '), worktree('/work/a-wt2', 'agile-chipmunk', undefined)]],
+      ['/work/b', [worktree('/work/a-wt', 'fix-parser', 'Fix the parser')]],
+    ]));
+    expect(names).toEqual([
+      { directory: '/work/a-wt', branch: 'fix-parser', title: 'Fix the parser' },
+      { directory: '/work/a-wt2', branch: 'agile-chipmunk', title: null },
+    ]);
   });
 });

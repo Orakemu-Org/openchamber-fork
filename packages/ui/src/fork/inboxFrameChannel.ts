@@ -7,20 +7,23 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 
 import { openSidebar, returnKeyboardToChat, toggleSidebarView } from './forkFocus';
-import { goHome, homeSettingsPatchSchema, useForkHomeStore, type HomeSettings } from './home';
+import { homeSettingsPatchSchema, toggleHome, useForkHomeStore, type HomeSettings } from './home';
 import { useForkSidebarViewStore } from './sidebarView';
 import { availableSkillsFor, skillMentionsIn } from './guestSkills';
+import { NameError, renameSession, renameWorktreeTask, worktreeNames } from './inboxNames';
 import { INBOX_GUEST_ID } from './inboxGuest';
 
 export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
 
-const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings'] as const;
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names'] as const;
 
 export const inboxFrameMessageSchema = z.strictObject({
   channel: z.literal(INBOX_FRAME_CHANNEL),
   v: z.literal(1),
   action: z.enum(['return-focus', 'switch-view']),
 });
+
+const renameTitle = z.string().trim().min(1).max(200);
 
 const envelope = { channel: z.literal(INBOX_FRAME_CHANNEL), v: z.literal(2), id: z.string().min(1).max(64) };
 
@@ -30,6 +33,9 @@ export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...envelope, action: z.literal('switch-view') }),
   z.strictObject({ ...envelope, action: z.literal('new-thread') }),
   z.strictObject({ ...envelope, action: z.literal('go-home') }),
+  z.strictObject({ ...envelope, action: z.literal('worktree-names') }),
+  z.strictObject({ ...envelope, action: z.literal('rename'), payload: z.strictObject({ sessionId: z.string().min(1).max(256), title: renameTitle }) }),
+  z.strictObject({ ...envelope, action: z.literal('rename-task'), payload: z.strictObject({ directory: z.string().min(1).max(4096), title: renameTitle }) }),
   z.strictObject({ ...envelope, action: z.literal('home-settings'), payload: z.strictObject({ set: homeSettingsPatchSchema.optional() }) }),
   z.strictObject({
     ...envelope,
@@ -54,6 +60,8 @@ type ListedSkill = { name: string; description: string; scope: 'project' | 'user
 type InboxFrameResult =
   | { version: 2; actions: readonly string[]; pending: string[] }
   | { done: true }
+  | { title: string }
+  | ReturnType<typeof worktreeNames>
   | { settings: HomeSettings }
   | { skills: ListedSkill[]; mentions: string[] };
 
@@ -108,8 +116,15 @@ const answer = async (request: InboxFrameRequest): Promise<InboxFrameResult> => 
       await openDraft(request.payload.projectId, request.payload.worktree);
       return { done: true };
     case 'go-home':
-      goHome();
+      if (toggleHome() === 'return') returnKeyboardToChat();
       return { done: true };
+    case 'worktree-names':
+      return worktreeNames();
+    case 'rename':
+      await renameSession(request.payload.sessionId, request.payload.title);
+      return { title: request.payload.title };
+    case 'rename-task':
+      return { title: await renameWorktreeTask(request.payload.directory, request.payload.title) };
     case 'home-settings':
       return { settings: request.payload.set ? useForkHomeStore.getState().setSettings(request.payload.set) : useForkHomeStore.getState().settings };
     case 'return-focus':
@@ -136,7 +151,7 @@ const answerFrame = async (frame: HTMLIFrameElement, request: InboxFrameRequest)
     const result = await answer(request);
     target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, replyTo: request.id, ok: true, result }, '*');
   } catch (error) {
-    const known = error instanceof ChannelError ? error : new ChannelError('FAILED', 'The request failed.');
+    const known = error instanceof ChannelError || error instanceof NameError ? error : new ChannelError('FAILED', 'The request failed.');
     target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, replyTo: request.id, ok: false, error: { code: known.code, message: known.message } }, '*');
   }
 };

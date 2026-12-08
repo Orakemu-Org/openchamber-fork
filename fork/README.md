@@ -73,6 +73,7 @@ conflict, so the smoke test below checks each of them:
 | `inboxFrameChannel.ts` | `PluginPane` titling its `iframe` with the guest's name (the rail's Inbox frame); the frame's `contentWindow` being the sender of the Inbox's `postMessage`; `zod` in `packages/ui`; for `open-draft`: `openNewSessionDraft`, `closeNewSessionDraft`, `setActiveProject` and `createWorktreeSession` |
 | `guestSkills.ts` | `collectInlineSkillMentions`, `selectAvailableSkillsForDirectory`, `selectSkillsLoadedForDirectory`, `loadSkills`, `buildSkillMentionInstruction` and the `SkillMentions` shape `sendMessage` takes |
 | `prompt-skills.fork.ts` | `client.skill.list()`, `session.prompt` taking `skills: [{ id }]`, `session.synthetic`, and OpenCode's "Skill not found" message (the composer's fallback in `message-queue/skills.ts`) |
+| `inboxNames.ts` | `useSessionUIStore` (`availableWorktreesByProject` with `WorktreeMetadata.title` and `.branch`, `updateSessionTitle`), `useGlobalSessionsStore.entityById`, `useSessionDisplayStore.worktreeNameByBranch`, `setGitWorktreeTitle(directory, title, 'user')`, `normalizePath` |
 | `home.ts`, `useForkHome.ts` | `setOpenGuestPage`, `isChatCoveredByPage`, `getAdmissionNavigationRevision` changing on the owner's navigation only, `useAutoOpenDraft` opening with `automatic: true`, `openGuestSession` calling `closeMainSurfaces`, `isImagePreviewOpen`, `isCommandPaletteOpen`, `isHelpDialogOpen`, the composer at `[data-chat-input="true"] .cm-content`, the terminal's `data-terminal-owner`, and `PluginPane` titling the page frame with the guest's name |
 | `forkShortcuts.ts` (`TAKEN_OVER_SHORTCUTS`) | upstream's `new_chat_worktree` defaulting to `mod+shift+n` and its handler listening on the window in the bubble phase (`forkShortcuts.test.ts` fails when the default moves) |
 | `useSessionSearchSwitch.ts` | the window event `openchamber:sidebar-session-search` sent by `mod+k l` |
@@ -185,6 +186,14 @@ Smoke test after each update (the original spike criteria):
       (where it changes nothing), the window stays; OpenChamber Inbox > Hide in
       the menu bar shows no key and still hides it; ⌥⌘H still hides the others.
       The Inbox panel's house button (tooltip "Home · ⌘H") goes home too.
+- [ ] ⌘H on home goes back to the thread you were on (composer focused), with
+      the board focused and after clicking the page around it; after opening a
+      card from home, ⌘H twice returns to that card's thread. Right after
+      launch, and once that thread is archived, ⌘H on home changes nothing.
+- [ ] In the Inbox, `r` on a card renames its thread: the sidebar row and the
+      tab show the new name. `r` on a worktree card renames its task, shown on
+      the worktree's sidebar row. A card with two threads offers "Rename “…”"
+      for each in its menu.
 - [ ] Escape from the empty message box goes home; not with text in it, and
       not with Settings, the palette or another page open. Both home settings
       (the Inbox's Settings, "Home") take effect.
