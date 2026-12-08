@@ -68,6 +68,9 @@ rebase onto a new release touches as few upstream lines as possible.
   "Escape goes home" (both on), are stored here in `localStorage` under
   `fork-home` and read and written by the Inbox over the channel
   (`home-settings`).
+- `ForkGuestPage.tsx`: the desktop's full-screen extension page in `main`. Any
+  page shows as upstream's did; the Inbox page (home) keeps its frame mounted
+  after its first opening, hidden while home is closed.
 - `relayDocuments.ts`: drops the extension documents kept for relay frames
   whenever the event stream connects again (`forgetRelayDocuments`).
 - `guestSkills.ts`: which `$name` mentions in an extension's first message are
@@ -93,6 +96,9 @@ Upstream hooks:
 - `components/layout/MainLayout.tsx`: a newly opened draft closes full-screen
   pages unless `autoDraftUnderHomeFork()` says it is the automatic draft under
   home (one changed line, one import).
+- `components/layout/MainLayout.tsx`: the extension page block in `main` is
+  `<ForkGuestPage page={guestPage} pages={guestPages} />`, and its import
+  replaces the `PluginPane` import (one line for the four-line block).
 - `components/layout/PluginPane.tsx`: `reuseDocument` is also on for
   `surface === 'page'` (same line), so a page frame over the relay takes the
   document `frame-url.ts` kept for the same key.
@@ -233,6 +239,14 @@ iPhone app are in `fork/README.md` at the repository root.
   set; opening the sidebar by hand while on home clears the flag. With "open
   home at launch" off, a flag left from the last run brings the sidebar back at
   start.
+- On the desktop, home's frame stays mounted once home has opened. While home
+  is closed its pane is laid out under the chat with `opacity: 0`,
+  `pointer-events: none` and `inert` (`guestPaneVisibility`), and a frame that
+  still has the focus when home closes is blurred, so keys never reach a hidden
+  Inbox. Coming back shows the same document with the Inbox's state (view,
+  cursor, scroll) as it was left. The frame goes away when the Inbox leaves
+  the guest pages (paused, unapproved, removed, another server), and reloads in
+  place when its version or `revision` changes, as every extension frame does.
 - Over the relay a page frame reuses the document read for the same frame key
   (server, guest, entry, version, `revision`, grants), so going home again
   reads nothing. Kept documents are dropped each time the event stream connects
@@ -296,6 +310,21 @@ one read after a network blip or a return to the foreground; a document kept
 for the whole page life was rejected because it could run old extension code
 until the app restarts. The drop covers block and background frames too, which
 had the same gap.
+
+### Why the desktop keeps home's frame mounted and the phone does not
+
+Coming back to home rebuilt the frame: a new grant, the document, the
+handshake and the Inbox's first requests, and the Inbox lost its cursor and
+view. On the desktop the page sits in `main` beside the chat, so keeping it is
+a hidden pane in the same place, the way the sidebar keeps the session list.
+On the phone the page lives inside `MobileFullscreenSurface`, which mounts its
+content only while open. Keeping it there needs a fork copy of that surface
+(header, safe areas, focus trap, Escape) kept mounted in `#mobile-surface-root`,
+where a surface's place in the stack is its mount order: a surface opened
+before home would then cover it, and raising home's `z-index` would cover the
+Settings page home opens. It would also keep a second Inbox document alive in
+the phone's web view next to the drawer's panel. The phone gets the kept relay
+document instead, which removes the reads from every return.
 
 ### Why the phone's hooks sit in the drawer and the guest pane, not in `MobileShell`
 
