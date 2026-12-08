@@ -118,11 +118,16 @@ Upstream hooks:
     channel for phone frames.
   - `ForkPhoneSidebar.tsx`: the Inbox/Sessions switch in the drawer header and
     the drawer body that holds the Inbox panel beside the native list.
-  - `ForkPhoneHomeButton.tsx`: the Home button at the start of the composer's
-    bottom row (`useComposerRows.tsx`).
-  - `ForkPhoneGuestPane.tsx`: the guest page's pane in `MobileApp`; for the
+  - `ForkPhoneHomeButton.tsx`: `ForkPhoneHomeSlot`, which wraps the agent
+    button at the end of the composer's bottom row (`useComposerRows.tsx`) and
+    puts Home after it, the rightmost target under the send button.
+  - `ForkPhoneGuestPane.tsx`: the guest page's pane in `MobileApp`. For the
     Inbox page it adds the bar that goes back to the thread home was opened
-    from.
+    from, its button at the right where Home sits in the thread, and fills the
+    host's bar: the status under "Inbox", then New thread and settings, which
+    it forwards to the frame as the `new-thread` and `open-settings` events.
+  - `phoneHomeStatus.ts`: the status the Inbox page reports (`page-status`),
+    cleared when the page closes.
   - `appLinks.ts`: the iPhone app's own link scheme, `openchamber-inbox`, which
     `parseDeepLink` reads like `openchamber://`. `fork/ios-device.sh` reads the
     scheme from this file.
@@ -236,7 +241,12 @@ iPhone app are in `fork/README.md` at the repository root.
 - On the phone the frame channel answers for frames titled with the Inbox's
   name and offers no action only a keyboard sends (`return-focus`,
   `switch-view`, `new-thread`); it refuses them with `NOT_SUPPORTED` and says
-  `homeKey: null`. Pushed events go to the desktop sidebar only.
+  `homeKey: null`. Pushed events go to the desktop sidebar only. `page-status`
+  is offered on the phone only.
+- The phone's Inbox bar shows New thread and settings only after the page
+  reported its status in this opening, so an Inbox that does not draw its
+  header into the bar (the official app's, or an older version) keeps its own
+  buttons and never gets dead ones.
 - `open-draft` closes full-screen pages after the draft opens, so a blank
   thread started from home shows at once on the phone; the desktop's
   `MainLayout` already did the same on a new draft.
@@ -267,6 +277,16 @@ growth there. The drawer is mounted for as long as the shell is, and the guest
 page already loads its pane lazily through one line, so pointing that line at a
 fork wrapper and mounting the shell hook in the drawer body leave the file's
 length as it was.
+
+### Why the phone's home header is the host's bar filled by the fork, not one drawn by the Inbox
+
+The other way was to hide the host's bar and let the Inbox draw the only header,
+close button included. Then a frame that fails to load, or an older Inbox, would
+leave the page with no way to close it, and the Inbox would have to repeat the
+host's close behaviour and safe-area handling. Filling the host's bar keeps the
+close button and the top safe area exactly as upstream ships them; the frame
+only reports its status and receives two taps. Both ways add no upstream line:
+the fork places its parts into the bar with portals.
 
 ### Why the phone has its own sidebar view store
 

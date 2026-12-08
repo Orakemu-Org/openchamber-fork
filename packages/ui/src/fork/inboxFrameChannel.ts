@@ -14,18 +14,23 @@ import { availableSkillsFor, skillMentionsIn } from './guestSkills';
 import { NameError, renameSession, renameWorktreeTask, worktreeNames } from './inboxNames';
 import { readUsage, type UsageReply } from './inboxUsage';
 import { INBOX_GUEST_ID } from './inboxGuest';
+import { usePhoneHomeStatusStore } from './phoneHomeStatus';
 
 export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
 
-const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage'] as const;
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status'] as const;
 
 type InboxFrameAction = (typeof INBOX_FRAME_ACTIONS)[number];
 
 const KEY_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['return-focus', 'switch-view', 'new-thread']);
 
+const PHONE_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['page-status']);
+
 type InboxFrameDevice = 'desktop' | 'phone';
 
-export const frameDeviceOffers = (device: InboxFrameDevice, action: InboxFrameAction) => device === 'desktop' || !KEY_ONLY_ACTIONS.has(action);
+export const frameDeviceOffers = (device: InboxFrameDevice, action: InboxFrameAction) => (
+  device === 'desktop' ? !PHONE_ONLY_ACTIONS.has(action) : !KEY_ONLY_ACTIONS.has(action)
+);
 
 export const inboxFrameMessageSchema = z.strictObject({
   channel: z.literal(INBOX_FRAME_CHANNEL),
@@ -49,6 +54,7 @@ export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...envelope, action: z.literal('rename'), payload: z.strictObject({ sessionId: z.string().min(1).max(256), title: renameTitle }) }),
   z.strictObject({ ...envelope, action: z.literal('rename-task'), payload: z.strictObject({ directory: z.string().min(1).max(4096), title: renameTitle }) }),
   z.strictObject({ ...envelope, action: z.literal('home-settings'), payload: z.strictObject({ set: homeSettingsPatchSchema.optional() }) }),
+  z.strictObject({ ...envelope, action: z.literal('page-status'), payload: z.strictObject({ text: z.string().trim().min(1).max(60), attention: z.boolean() }) }),
   z.strictObject({
     ...envelope,
     action: z.literal('open-draft'),
@@ -154,6 +160,9 @@ const answer = async (request: InboxFrameRequest, device: InboxFrameDevice): Pro
       return { settings: request.payload.set ? useForkHomeStore.getState().setSettings(request.payload.set) : useForkHomeStore.getState().settings };
     case 'return-focus':
       returnKeyboardToChat();
+      return { done: true };
+    case 'page-status':
+      usePhoneHomeStatusStore.setState({ status: { text: request.payload.text, attention: request.payload.attention } });
       return { done: true };
     case 'switch-view':
       toggleSidebarView();
