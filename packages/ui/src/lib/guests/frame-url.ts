@@ -42,6 +42,8 @@ const keepRelayDocument = (key: string, html: string): void => {
   }
 };
 
+export const forgetRelayDocuments = (): void => relayDocuments.clear();
+
 type RelayDocumentRead = { promise: Promise<string>; abort: AbortController; waiting: number };
 
 const relayReads = new Map<string, RelayDocumentRead>();

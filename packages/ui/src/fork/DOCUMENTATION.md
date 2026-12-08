@@ -68,6 +68,8 @@ rebase onto a new release touches as few upstream lines as possible.
   "Escape goes home" (both on), are stored here in `localStorage` under
   `fork-home` and read and written by the Inbox over the channel
   (`home-settings`).
+- `relayDocuments.ts`: drops the extension documents kept for relay frames
+  whenever the event stream connects again (`forgetRelayDocuments`).
 - `guestSkills.ts`: which `$name` mentions in an extension's first message are
   skills, with the composer's own functions.
 - `TAKEN_OVER_SHORTCUTS` in `forkShortcuts.ts`: upstream chords the fork takes
@@ -91,6 +93,11 @@ Upstream hooks:
 - `components/layout/MainLayout.tsx`: a newly opened draft closes full-screen
   pages unless `autoDraftUnderHomeFork()` says it is the automatic draft under
   home (one changed line, one import).
+- `components/layout/PluginPane.tsx`: `reuseDocument` is also on for
+  `surface === 'page'` (same line), so a page frame over the relay takes the
+  document `frame-url.ts` kept for the same key.
+- `lib/guests/frame-url.ts`: `forgetRelayDocuments()` empties the kept
+  documents (one line added).
 - `lib/guests/start-session.ts`: `sendGuestFirstMessage` passes
   `guestMessageSkills(text, directory)` as `skills`, so `$name` mentions in an
   extension's first message attach as the composer attaches them.
@@ -223,6 +230,10 @@ iPhone app are in `fork/README.md` at the repository root.
   set; opening the sidebar by hand while on home clears the flag. With "open
   home at launch" off, a flag left from the last run brings the sidebar back at
   start.
+- Over the relay a page frame reuses the document read for the same frame key
+  (server, guest, entry, version, `revision`, grants), so going home again
+  reads nothing. Kept documents are dropped each time the event stream connects
+  with a new connection id, which a restart of the server always causes.
 - Escape goes home only with its setting on, when at keydown (a window capture
   listener, before any handler) home and every other full-screen page,
   Settings, the image preview, the palette, Help and any popup that owns the
@@ -269,6 +280,19 @@ sheets, which are drawn inside the frame where the app cannot see them. A bar
 below the frame takes 52 px only while there is a thread to go back to, and
 nothing in the frame can sit under it. It names the thread, so it reads as
 where it goes.
+
+### Why kept relay documents go on every reconnect and not only when the revision changes
+
+The frame key holds the extension's `version` and `revision`. A folder install
+such as the Inbox keeps one version, and the server counts `revision` in
+memory from 0 on every start, so a phone that stays open while the Mac's
+server restarts with new files sees the same key for a different `main.js`.
+The server offers no start id, and the event stream reconnects after every
+restart, so the fork drops the kept documents on a new connection. The price is
+one read after a network blip or a return to the foreground; a document kept
+for the whole page life was rejected because it could run old extension code
+until the app restarts. The drop covers block and background frames too, which
+had the same gap.
 
 ### Why the phone's hooks sit in the drawer and the guest pane, not in `MobileShell`
 
