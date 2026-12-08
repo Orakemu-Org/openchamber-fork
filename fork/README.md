@@ -322,28 +322,64 @@ team's builds stop working after seven days.
 7. **Build and run**: Product > Run (⌘R). If the phone says "Untrusted
    Developer", trust your certificate in Settings > General > VPN & Device
    Management.
-8. **Pair with the Mac**: in OpenChamber Inbox on the Mac, turn on remote access
-   with Tailscale in Serve mode (see below), then add the server on the phone by
-   scanning the pairing QR code from inside the app, by pasting the pairing
-   link, or with **Connect by address** and the `https://` address.
+8. **Connect to the Mac**: through Tailscale, or with a pairing code; see
+   "Reaching the Mac from the phone" below.
 
-### Reaching the Mac over Tailscale
+### Reaching the Mac from the phone
 
-Use OpenChamber's own remote access with the Tailscale provider in **Serve**
-mode. The Mac stays reachable only inside your tailnet at
-`https://<machine>.<tailnet>.ts.net`, with a certificate the phone accepts, and
-OpenChamber knows the tunnel: requests that arrive through it count as remote
-and need the device token the phone gets when it pairs.
+The Mac shows two different QR codes, and only one is for the app.
 
-A `tailscale serve` you start yourself also works for **Connect by address**,
-but OpenChamber cannot tell those requests from local ones, so every device on
-the tailnet gets in without a password. Set a UI password (`--ui-password` or
-`OPENCHAMBER_UI_PASSWORD`) if you go that way; the phone then asks for it once
-and keeps the token it is given.
+- **Settings > External tunnel** shows a *connect link*
+  (`https://<host>/connect?t=<token>`). It is for a browser. Scanned with the
+  Camera app it opens Safari, which trades the token once for a session cookie
+  and shows OpenChamber; the same code scanned again says "Connection link is
+  invalid or expired". It never works in the app: the app takes it as a server
+  address and asks for a password, and every password fails. While
+  OpenChamber's own tunnel runs, a request that comes through its address gets
+  in only with that browser cookie: no password, and no device token either.
+- **Settings > Remote instances > Connect to this server > Add a device** shows
+  a *pairing code* for the app. Scan it with **Scan QR code** inside OC Inbox,
+  or paste its link into **Connect by address**. The app receives a device token
+  and never asks for a password. Do not scan it with the Camera app: that hands
+  `openchamber://` codes to the official OpenChamber app.
 
+"Add a device" asks where the phone will be used. **Anywhere** connects through
+OpenChamber's Private Relay (end-to-end encrypted, run by OpenChamber), at home
+and away, with no Tailscale involved. **Home network only** uses the Mac's
+address on the Wi-Fi and needs Settings > General > "Let other devices on your
+local network open this app", which in turn needs a Desktop UI password. **This
+computer only** is for apps on the Mac itself. None of them puts a Tailscale
+address in the code.
+
+### Through Tailscale
+
+Through Tailscale the app connects by address, with the Desktop UI password once:
+
+1. On the Mac, in OC Inbox's desktop app: Settings > External tunnel, keep
+   OpenChamber's tunnel **off**. While it runs, the app cannot get in through it.
+2. Settings > General > **Desktop UI password**: set one and restart when asked.
+   Without it every device in your tailnet gets in with no password, because
+   OpenChamber sees requests from `tailscale serve` as coming from the Mac.
+3. Find the port of the app's server:
+   `grep desktopLocalPort ~/.config/openchamber/settings.json` (57123 when the
+   key is missing).
+4. In Terminal: `tailscale serve --bg <port>`. It serves
+   `https://<machine>.<tailnet>.ts.net` inside your tailnet and comes back after
+   a restart; `tailscale serve status` shows it and
+   `tailscale serve --https=443 off` removes it. With the Mac App Store or
+   standalone Tailscale, the command is
+   `/Applications/Tailscale.app/Contents/MacOS/Tailscale` unless you installed
+   the CLI.
+5. On the phone, in OC Inbox: **Connect by address**, enter
+   `https://<machine>.<tailnet>.ts.net`, **Connect**. It asks for the Desktop UI
+   password once, keeps the device token it is given in the keychain, and does
+   not ask again until you remove the device under Remote instances.
+
+The Mac's server has to be running for the phone to reach it; with Settings >
+General > "Keep working after you quit" on, it runs while the app is closed.
 The app allows plain `http://` only to local-network addresses and inside its
-web view (`NSAllowsLocalNetworking`, `NSAllowsArbitraryLoadsInWebContent`), as
-upstream ships it; the Tailscale route is `https` and needs none of that.
+web view, as upstream ships it; the Tailscale address is `https` and needs none
+of that.
 
 ### After a fork update
 
