@@ -411,15 +411,19 @@ files, the app icon and nine Swift files. That is expected; never stage them.
 
 ### What does not work, and why
 
-- **Push notifications.** The official relay delivers only to the official app,
-  and the fork's app has no push entitlement. Turning it on later needs your own
-  APNs key (a `.p8` from your developer account), the `aps-environment`
-  entitlement back in `App/App.entitlements`, and the Mac's server started with
-  `OPENCHAMBER_PUSH_RELAY_DISABLED=true` and `OPENCHAMBER_APNS_KEY_ID`,
-  `OPENCHAMBER_APNS_TEAM_ID`, `OPENCHAMBER_APNS_BUNDLE_ID` (the app's bundle id),
-  `OPENCHAMBER_APNS_ENVIRONMENT` (`development` for an Xcode build) and
-  `OPENCHAMBER_APNS_P8_PATH`. Until then the notification service extension is
-  built but never runs, and the app works without notifications.
+- **Push notifications are off until you set them up.** The official relay
+  delivers only to the official app, so the fork's server sends the fork's app
+  directly through your own APNs key while the official app keeps the relay.
+  You need: an APNs key (a `.p8` from your developer account); `PUSH=1` in
+  `fork/ios.local.env` before `fork/ios-device.sh apply`, so the app keeps its
+  push entitlement; and `~/.config/openchamber-inbox/apns.json` with `keyId`,
+  `teamId`, `bundleId` (`<BUNDLE_PREFIX>.OpenChamberInbox`) and `p8Path`. No
+  environment variable is needed: `OPENCHAMBER_PUSH_RELAY_DISABLED` would cut
+  the official app off the relay. The fork's phone gets pushes only while the
+  fork's desktop app runs, and no phone gets one while a desktop window is
+  visible. Setup, what a push sends to Apple, and the code:
+  `packages/web/server/lib/notifications/FORK.md`. Without it the app works
+  without notifications.
 - **`openchamber://` links from outside the app**, such as a pairing QR code
   scanned with the Camera app or a link tapped in Safari, open the official
   app. Scan the code from inside the fork's app, or paste the link there.
