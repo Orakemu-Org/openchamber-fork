@@ -175,7 +175,7 @@ export const HelpDialog: React.FC = () => {
         },
         {
           id: 'abort_run',
-          descriptionKey: "helpDialog.item.abortActiveRun",
+          descriptionKey: "chat.chatInput.actions.stopGeneratingAria",
           icon: "close-circle",
           keys: '',
         },

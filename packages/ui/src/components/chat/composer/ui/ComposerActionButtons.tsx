@@ -48,7 +48,7 @@ export const ComposerActionButtons = React.memo(function ComposerActionButtons(p
     const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
     const queuesFollowUp = useMessageQueueStore((state) => state.followUpBehavior) === 'queue';
     const escapeKey = escapeStops ? formatShortcutForDisplay(getEffectiveShortcutCombo('abort_run', shortcutOverrides), '') : '';
-    const abortShortcut = escapeKey ? `${escapeKey} ${escapeKey}` : undefined;
+    const abortShortcut = escapeKey || undefined;
 
     const discSized = !isMobile && !isVSCodeRuntime();
     const actionSlotClass = cn(footerIconButtonClass, discSized && 'h-7 w-7', isMobile && 'justify-end');
