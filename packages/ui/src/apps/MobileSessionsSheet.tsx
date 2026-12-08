@@ -1,3 +1,4 @@
+import { ForkPhoneSessionsOnly, ForkPhoneSidebarBody, ForkPhoneSidebarSwitch } from '@/fork/ForkPhoneSidebar';
 import React from 'react';
 import { setSidebarSectionHidden, useSidebarSectionsUiStore } from '@/components/session/sidebar/sections/sectionActions';
 import { createPortal } from 'react-dom';
@@ -465,6 +466,7 @@ export const MobileSessionsSheet: React.FC<MobileSessionsSheetProps> = ({ open, 
 
   const surfaceContent = (
       <div className="flex min-h-0 flex-1 flex-col">
+        <ForkPhoneSidebarBody open={listActive} onClose={close}>
         {!editingOrder && !empty && searchShown ? (
           <div className={cn('shrink-0 px-2 pb-1', variant === 'sidebar' ? 'pt-2' : 'pt-1')}>
             <SessionSearchInput
@@ -521,6 +523,7 @@ export const MobileSessionsSheet: React.FC<MobileSessionsSheetProps> = ({ open, 
             <SessionSidebar mobileVariant isVisible={listActive} phone={phoneList} />
           </MobileSidebarActionsProvider>
         </div>
+        </ForkPhoneSidebarBody>
 
         {footer ? (
           <div
@@ -662,7 +665,8 @@ export const MobileSessionsSheet: React.FC<MobileSessionsSheetProps> = ({ open, 
         >
           <Icon name="close" className="size-5" />
         </button>
-        <div className="ms-auto flex shrink-0 items-center gap-2">{trailingActions}</div>
+        <ForkPhoneSidebarSwitch />
+        <ForkPhoneSessionsOnly><div className="ms-auto flex shrink-0 items-center gap-2">{trailingActions}</div></ForkPhoneSessionsOnly>
       </div>
       {surfaceContent}
     </MobileSessionsDrawerContainer>

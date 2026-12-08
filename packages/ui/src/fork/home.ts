@@ -49,6 +49,8 @@ export const useForkHomeStore = create<ForkHomeState>()(
 let revisionAtHome = -1;
 let threadBeforeHome: string | null = null;
 
+export const threadToReturnTo = (): string | null => threadBeforeHome;
+
 export const isHomeOpen = (): boolean => useUIStore.getState().openGuestPageId === INBOX_GUEST_ID;
 
 type HomeKeyScene = { homeOpen: boolean; threadBeforeHome: string | null; threadAlive: boolean };

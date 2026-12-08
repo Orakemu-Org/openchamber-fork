@@ -39,7 +39,7 @@ export const ForkSidebarBody: React.FC<ForkSidebarBodyProps> = ({ isSidebarOpen,
   useInboxPeekGuard(view === 'inbox', peek, paneRef);
   useInboxFrameFocus(view === 'inbox' && isVisible, paneRef);
   useSessionSearchSwitch(view === 'inbox');
-  useInboxFrameChannel(availability === 'available', paneRef);
+  useInboxFrameChannel(availability === 'available', paneRef, 'desktop');
 
   return (
     <>

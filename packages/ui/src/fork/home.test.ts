@@ -5,7 +5,7 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 
-import { autoDraftUnderHomeFork, escapeGoesHome, escapeTargetOf, goHome, homeKeyAction, isHomeOpen, toggleHome, keepHomeThroughAutoDraft, restoreSidebarAfterHome, useForkHomeStore, type EscapeScene } from './home';
+import { autoDraftUnderHomeFork, escapeGoesHome, escapeTargetOf, goHome, homeKeyAction, isHomeOpen, threadToReturnTo, toggleHome, keepHomeThroughAutoDraft, restoreSidebarAfterHome, useForkHomeStore, type EscapeScene } from './home';
 
 const dom = new Window();
 const GLOBALS = ['Element', 'HTMLInputElement', 'HTMLTextAreaElement', 'document'] as const;
@@ -94,6 +94,7 @@ describe('fork: home', () => {
     onThread('s1');
     expect(toggleHome()).toBe('open-home');
     expect(isHomeOpen()).toBe(true);
+    expect(threadToReturnTo()).toBe('s1');
     expect(toggleHome()).toBe('return');
     expect(isHomeOpen()).toBe(false);
     // The thread opened from home is the one the key comes back to.
@@ -106,6 +107,7 @@ describe('fork: home', () => {
     // Home the app opened (launch, no session left) has no thread to go back to.
     useUIStore.getState().setOpenGuestPage(null);
     goHome();
+    expect(threadToReturnTo()).toBeNull();
     expect(toggleHome()).toBe('nothing');
     expect(isHomeOpen()).toBe(true);
     // The thread was archived meanwhile.

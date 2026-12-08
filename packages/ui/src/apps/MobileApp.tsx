@@ -153,7 +153,7 @@ type MobileAppProps = {
 
 const NATIVE_RESUME_SYNC_EVENT_THROTTLE_MS = 1_000;
 
-const PluginPane = React.lazy(() => import('@/components/layout/PluginPane').then((module) => ({ default: module.PluginPane })));
+const PluginPane = React.lazy(() => import('@/fork/ForkPhoneGuestPane').then((module) => ({ default: module.ForkPhoneGuestPane })));
 
 type MobileSurface = 'archive' | 'board' | 'overview' | 'instances' | 'scheduled' | 'settings' | 'update' | 'usage';
 
