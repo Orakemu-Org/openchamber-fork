@@ -1,7 +1,9 @@
 # OpenChamber Inbox (personal fork)
 
 A personal fork of OpenChamber that shows the Inbox extension as a second view
-of the left sidebar, with five fixed keys, and installs as its own app,
+of the left sidebar, with five fixed keys, moves stopping an agent from Escape to
+⌃⌥X, lets an extension's service start a lead with a worktree and a link, and
+installs as its own app,
 "OpenChamber Inbox". The branch `inbox` holds the fork's commits on top of an
 OpenChamber release tag; `upstream` is the official repository. Nothing here is
 ever pushed.
@@ -13,6 +15,8 @@ How the sidebar part works and why: `packages/ui/src/fork/DOCUMENTATION.md`.
 New files only (no upstream conflicts possible):
 
 - `packages/ui/src/fork/`: the sidebar view, the keys, their tests and notes.
+- `packages/web/server/lib/guests/service-host-start.fork.test.js`: the test of the
+  `sessions.start` patch below.
 - `fork/`: this file, `update.sh` and `install.sh`.
 
 Upstream files edited (these are where a rebase can conflict):
@@ -23,11 +27,24 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/components/session/sidebar/sections/workFacts.ts` | a lead's open digest question counts as "needs an answer" |
 | `packages/electron/package.json` | `build.productName` "OpenChamber Inbox", `build.appId` `dev.openchamber.desktop.inbox` |
 | `packages/electron/auto-update.mjs` | `isAutoUpdateSupported` is always false; the update dialog's download refuses |
+| `packages/electron/main.mjs` | the Help menu's "Keyboard shortcuts" item loses its `Cmd+.` / `Ctrl+.` accelerator, so `⌘.` reaches the page (the fork's Inbox key) |
+| `packages/sdk/src/service-host.ts`, `packages/sdk/src/service-host-schemas.ts` | a service's `sessions.start` also takes `lead`, `worktree`, `branch`, `folder` and `link`, and its answer may carry `linked` |
+| `packages/web/server/lib/guests/service-host-api.ts` | `sessions.start` links `link` to the created session through `session.link`; a failed link answers `linked: false` and keeps the session |
+| `packages/ui/src/lib/shortcuts/config.ts` | `abort_run` (stop the running agent) is `ctrl+alt+x` instead of `escape` |
+| `packages/ui/src/hooks/useComposerAbortEscape.ts` | stops on one press of the `abort_run` key from anywhere in the window, instead of a double Escape in the composer |
+| `packages/ui/src/hooks/useKeyboardShortcuts.ts` | 4 lines: the registry's `abort_run` handler goes, so one press stops once |
+| `packages/ui/src/components/chat/composer/ui/ComposerActionButtons.tsx` | 1 line: the Stop tooltip names the key once |
+| `packages/ui/src/components/ui/HelpDialog.tsx` | 1 line: the stop entry uses "Stop generating" (the old string said "double press" in every language) |
 
-Two upstream tests fail on purpose and are not run by `update.sh`:
+Upstream tests that fail on purpose and are not run by `update.sh`:
 `packages/electron/scripts/canary-build-config.test.mjs` (expects the official
-`appId`) and `packages/electron/auto-update.test.mjs` (waits for a background
-download that the fork never starts).
+`appId`), `packages/electron/auto-update.test.mjs` (waits for a background
+download that the fork never starts), and two cases of
+`packages/ui/src/lib/shortcuts/schema.test.ts` ("keeps internal bindings
+authoritative over persisted overrides" and "detects conflicts against
+customizable and internal bindings"), which pin `abort_run` to `escape`. The
+fork's `forkShortcuts.test.ts` covers the new binding instead, so those upstream
+files stay untouched.
 
 ### What the fork-owned code depends on upstream
 
@@ -40,7 +57,10 @@ conflict, so the smoke test below checks each of them:
 | `SidebarViewToggle.tsx` | the top bar's list-controls slot being a flex row (`order-first` places the button) |
 | `inboxGuest.ts` | `useGuestsStore` (`status`, `guests`), `isGuestActive`, the guest's `entry` |
 | `useForkShortcuts.ts` | `guestSessionActions`, `runGuestSessionAction`, `useGuestActions`, `useSessionMessageRecordsForExport`, `shortcutRegistry.isSuspended()`, `hasActiveSelectionToolbar()`, `useSessionUIStore.currentSessionId`, the toast API |
-| `forkShortcuts.test.ts` | `SHORTCUT_SCHEMA` and `normalizeCombo` (fails if upstream takes one of the five keys) |
+| `forkShortcuts.ts` | `eventMatchesShortcut` and what it calls `mod` (Command in the desktop app on macOS, Control elsewhere) |
+| `forkShortcuts.test.ts` | `SHORTCUT_SCHEMA` and `normalizeCombo` (fails if upstream takes one of the five keys, binds `ctrl+alt+x` to anything but `abort_run`, or binds Escape) |
+| the `sessions.start` patch | `control.execute('session.create')` accepting `lead`, `worktree`, `branch`, `folder` and refusing `lead` with `ownWork`; `control.execute('session.link', { sessionId, directory, link })`; `GUEST_ATTACH_URL_MAX`, `GUEST_ATTACH_TITLE_MAX`, `isHttpsUrl` |
+| the stop-key patch | `useComposerAbortEscape` being the only Escape-to-stop path (wired in `useKeyboardShortcuts` and `useMiniChatKeyboardShortcuts`); `stopCurrentOperation`; the `chat.chatInput.actions.stopGeneratingAria` string |
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
 | `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
 | `forkFocus.ts` | `focusChatInput` (the chat's message box), `useUIStore.setSidebarOpen` |
@@ -122,12 +142,16 @@ Smoke test after each update (the original spike criteria):
 - [ ] Clicking into the Inbox and pressing `j`/`k`/`?` acts in the Inbox.
 - [ ] `Esc` in the Inbox with nothing open gives the keyboard back: typing
       right away lands in the chat's message box, and `⌘B` works again.
-- [ ] From the chat: ⌃⌥I shows and focuses the Inbox (opening the sidebar);
-      ⌃⌥I again gives the keyboard back to the message box.
+- [ ] From the chat: ⌘. shows and focuses the Inbox (opening the sidebar);
+      ⌘. again gives the keyboard back to the message box.
+- [ ] With an agent running: `Esc` (once or twice, in the message box or
+      elsewhere) does not stop it; ⌃⌥X stops it; so does the Stop button. The
+      Stop button's tooltip and Help (`⌘K H`) name ⌃⌥X.
 - [ ] ⌃⌥F switches Sessions/Inbox from the chat and from inside the Inbox; when
       it lands on Sessions, typing goes to the message box.
-- [ ] With a session open, ⌃⌥N, ⌃⌥S and ⌃⌥E answer with the Inbox's toasts;
-      after ⌃⌥N the Inbox selects the card of the session it opened.
+- [ ] With a session open, ⌘⇧., ⌃⌥S and ⌃⌥E answer with the Inbox's toasts;
+      after ⌘⇧. the Inbox selects the card of the session it opened. Inside the
+      Inbox, ⌘⇧. does what `n` does.
 - [ ] `Enter` or `n` in the Inbox opens a session and typing goes to its
       message box.
 - [ ] A tile with a linked item shows its icon and identifier at the end of the
