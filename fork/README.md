@@ -91,18 +91,23 @@ fork/install.sh
 Inbox to quit and waits up to 60 s for it to exit; if the app does not quit (an
 open dialog, say), it stops without changing anything. It never force-quits.
 Then it copies the newest `OpenChamber Inbox.app` under
-`packages/electron/dist` next to the installed one, keeps the installed app as
-`OpenChamber Inbox (previous).app` (replacing an older one), puts the new copy
-in place, opens it and prints the rollback steps. A failed copy or rename
-leaves the installed app as it was. It refuses any bundle in those places whose
-bundle id is not `dev.openchamber.desktop.inbox`, and it touches nothing else:
-not the official app, not the data folders.
+`packages/electron/dist` next to the installed one under a hidden name, moves
+the installed app aside, puts the new copy in place, deletes the app it
+replaced, opens the new one and prints how to roll back. A failed copy or
+rename leaves the installed app where it was, and a hidden copy left by an
+interrupted install stops the next run until you delete it. It refuses any
+bundle in those places whose bundle id is not `dev.openchamber.desktop.inbox`,
+and it touches nothing else: not the official app, not the data folders.
+
+`fork/install.sh --keep-previous` keeps the replaced app as
+`OpenChamber Inbox (previous).app` instead, replacing an older one. Without the
+flag, an existing `(previous)` copy is left alone.
 
 The app is ad-hoc signed and not notarized; a copy built on this Mac opens
 normally, a copied-in one may need right-click > Open once.
 
-By hand, the same steps are: quit both apps; in `/Applications` rename
-`OpenChamber Inbox.app` to `OpenChamber Inbox (previous).app`;
+By hand, the same steps are: quit both apps; delete
+`/Applications/OpenChamber Inbox.app`;
 `ditto "<path printed by update.sh>" "/Applications/OpenChamber Inbox.app"`;
 open it.
 
@@ -137,9 +142,23 @@ Smoke test after each update (the original spike criteria):
       brings the Inbox back.
 - [ ] Light and dark themes both look right.
 
-Roll back to the previous fork: quit it, delete `/Applications/OpenChamber Inbox.app`,
-rename `OpenChamber Inbox (previous).app` back. The previous source is the
-`inbox-backup-<tag>` branch.
+Roll back: the quickest way is the official app (below). To get an older fork
+back, build it from the `inbox-backup-<tag>` branch `update.sh` kept, in a
+worktree under your home folder (electron-builder refuses `/tmp`):
+
+```sh
+cd ~/Developer/openchamber-fork
+git worktree add ../openchamber-fork-rollback inbox-backup-<tag>
+cd ../openchamber-fork-rollback
+bun install --frozen-lockfile
+CSC_IDENTITY_AUTO_DISCOVERY=false OPENCHAMBER_DESKTOP_CHANNEL=canary \
+  bun run electron:build -- --mac dir --arm64 -c.mac.notarize=false
+```
+
+Then quit OpenChamber Inbox, delete `/Applications/OpenChamber Inbox.app` and
+`ditto "packages/electron/dist/mac-arm64/OpenChamber Inbox.app" "/Applications/OpenChamber Inbox.app"`.
+With `--keep-previous` at install time, rolling back is only: quit it, delete
+`/Applications/OpenChamber Inbox.app`, rename `OpenChamber Inbox (previous).app` back.
 
 Back to the official app: quit OpenChamber Inbox and open OpenChamber. Its
 data is the same, so sessions and settings are where they were. Things the

@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Installs the newest fork build into /Applications as "OpenChamber Inbox.app".
 #
-#   fork/install.sh            quit OpenChamber Inbox, keep the installed copy as
-#                              "OpenChamber Inbox (previous).app", copy the newest build
-#                              from packages/electron/dist, open it, print how to roll back
-#   fork/install.sh --dry-run  print what it would do and change nothing
+#   fork/install.sh                  quit OpenChamber Inbox, put the newest build from
+#                                    packages/electron/dist in place, delete the app it
+#                                    replaced, open the new one
+#   fork/install.sh --keep-previous  keep the replaced app as "OpenChamber Inbox (previous).app"
+#                                    (replacing an older one) instead of deleting it
+#   fork/install.sh --dry-run        print what it would do and change nothing (combines with
+#                                    --keep-previous)
 #
 # Run it from Terminal after fork/update.sh. It refuses while the official OpenChamber
-# runs, never force-quits anything, and touches only the two app bundles named above:
-# not the official app, not any data folder. See fork/README.md.
+# runs, never force-quits anything, and touches only the fork's app bundles in
+# /Applications: not the official app, not any data folder. See fork/README.md.
 set -euo pipefail
 
 FORK_ID=dev.openchamber.desktop.inbox
@@ -17,15 +20,19 @@ APPS=/Applications
 TARGET="$APPS/OpenChamber Inbox.app"
 PREVIOUS="$APPS/OpenChamber Inbox (previous).app"
 STAGING="$APPS/.OpenChamber Inbox.installing.app"
+REPLACED="$APPS/.OpenChamber Inbox.replaced.app"
 QUIT_TIMEOUT_SECONDS=60
 
 DRY_RUN=0
-case "${1:-}" in
-  "") ;;
-  --dry-run) DRY_RUN=1 ;;
-  -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-  *) echo "Unknown option: $1 (use --dry-run or nothing)" >&2; exit 2 ;;
-esac
+KEEP_PREVIOUS=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    --keep-previous) KEEP_PREVIOUS=1 ;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $arg (use --dry-run, --keep-previous, or nothing)" >&2; exit 2 ;;
+  esac
+done
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -49,13 +56,15 @@ done < <(find "$ROOT/packages/electron/dist" -maxdepth 2 -name 'OpenChamber Inbo
 say "New build: $APP"
 say "Built: $(stat -f '%Sm' "$APP/Contents/Info.plist")"
 
-# 2. What is installed now must be the fork, or nothing.
+# 2. What sits there now must be the fork, or nothing; a leftover from an interrupted install stops it.
 for path in "$TARGET" "$PREVIOUS"; do
   if [ -e "$path" ] && [ "$(bundle_id "$path")" != "$FORK_ID" ]; then
     fail "'$path' is not OpenChamber Inbox (bundle id '$(bundle_id "$path")'). Move it away by hand first."
   fi
 done
-[ ! -e "$STAGING" ] || fail "'$STAGING' is left from an interrupted install. Delete it by hand, then run this again."
+for leftover in "$STAGING" "$REPLACED"; do
+  [ ! -e "$leftover" ] || fail "'$leftover' is left from an interrupted install. Check that '$TARGET' opens, delete the leftover by hand, then run this again."
+done
 
 # 3. The official app shares the data folders: never install while it runs.
 if is_running "$OFFICIAL_ID"; then
@@ -84,37 +93,58 @@ else
   say "OpenChamber Inbox is not running"
 fi
 
-# 5. Copy first, swap after: a failed copy leaves the installed app as it was.
+# 5. Copy first, swap after: a failed copy or rename leaves the installed app where it was.
 say "Copying the build to $STAGING"
 run ditto "$APP" "$STAGING" || { rm -rf "$STAGING"; fail "the copy failed. The installed app was not changed."; }
 
 if [ -e "$TARGET" ]; then
-  if [ -e "$PREVIOUS" ]; then
-    say "Removing the older '$(basename "$PREVIOUS")'"
-    run rm -rf "$PREVIOUS" || { rm -rf "$STAGING"; fail "could not remove '$PREVIOUS'. The installed app was not changed."; }
-  fi
-  say "Keeping the installed app as '$(basename "$PREVIOUS")'"
-  run mv "$TARGET" "$PREVIOUS" || { rm -rf "$STAGING"; fail "could not rename the installed app. It was not changed."; }
+  say "Moving the installed app aside"
+  run mv "$TARGET" "$REPLACED" || { rm -rf "$STAGING"; fail "could not move the installed app aside. It was not changed."; }
 fi
 say "Installing '$(basename "$TARGET")'"
 if ! run mv "$STAGING" "$TARGET"; then
-  [ -e "$TARGET" ] || [ ! -e "$PREVIOUS" ] || mv "$PREVIOUS" "$TARGET"
+  [ -e "$TARGET" ] || [ ! -e "$REPLACED" ] || mv "$REPLACED" "$TARGET"
   rm -rf "$STAGING"
-  fail "could not move the new app into place. The previous app is back as '$TARGET'."
+  fail "could not move the new app into place. The installed app is back as '$TARGET'."
+fi
+
+# 6. The new app is in place: the replaced one goes, or becomes "(previous)" when asked.
+if [ "$DRY_RUN" = 1 ] || [ -e "$REPLACED" ]; then
+  if [ "$KEEP_PREVIOUS" = 1 ]; then
+    if [ -e "$PREVIOUS" ]; then
+      say "Removing the older '$(basename "$PREVIOUS")'"
+      run rm -rf "$PREVIOUS"
+    fi
+    say "Keeping the replaced app as '$(basename "$PREVIOUS")'"
+    run mv "$REPLACED" "$PREVIOUS"
+  else
+    say "Deleting the replaced app"
+    run rm -rf "$REPLACED"
+    [ ! -e "$PREVIOUS" ] || say "Leaving the existing '$(basename "$PREVIOUS")' alone (--keep-previous would replace it)"
+  fi
 fi
 
 say "Opening OpenChamber Inbox"
 run open "$TARGET"
 
-cat <<EOF
-
-$([ "$DRY_RUN" = 1 ] && echo "Dry run: nothing was changed." || echo "Installed: $TARGET")
+printf '\n%s\n' "$([ "$DRY_RUN" = 1 ] && echo "Dry run: nothing was changed." || echo "Installed: $TARGET")"
+if [ "$KEEP_PREVIOUS" = 1 ]; then
+  cat <<EOF
 
 To roll back to the previous fork:
   1. Quit OpenChamber Inbox.
   2. rm -rf "$TARGET"
   3. mv "$PREVIOUS" "$TARGET"
   4. open "$TARGET"
+EOF
+else
+  cat <<EOF
+
+To roll back: quit OpenChamber Inbox and open the official OpenChamber (same data), or
+rebuild an older fork from its inbox-backup-<tag> branch (fork/README.md, "Installing and rolling back").
+EOF
+fi
+cat <<EOF
 The official OpenChamber and the shared data folders were not touched.
 Then run the smoke test in fork/README.md.
 EOF
