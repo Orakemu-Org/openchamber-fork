@@ -27,6 +27,8 @@ Upstream files edited (these are where a rebase can conflict):
 | File | Edit |
 | --- | --- |
 | `packages/ui/src/components/layout/MainLayout.tsx` | 2 lines: import and mount `ForkSidebarBody` instead of `SessionSidebar` in `LeftSidebar`; 2 more: the automatic draft under home does not close it (`autoDraftUnderHomeFork`) |
+| `packages/ui/src/components/layout/PluginPane.tsx` | 1 line, no line added: `reuseDocument` is also on for `surface === 'page'`, so home over the relay reuses its kept document |
+| `packages/ui/src/lib/guests/frame-url.ts` | 1 line added: `forgetRelayDocuments()`, which the fork calls when the event stream reconnects |
 | `packages/ui/src/components/session/sidebar/sections/workFacts.ts` | a lead's open digest question counts as "needs an answer" |
 | `packages/electron/package.json` | `build.productName` "OpenChamber Inbox", `build.appId` `dev.openchamber.desktop.inbox` |
 | `packages/electron/auto-update.mjs` | `isAutoUpdateSupported` is always false; the update dialog's download refuses |
@@ -92,6 +94,7 @@ conflict, so the smoke test below checks each of them:
 | `appLinks.ts` | `parseDeepLink` being the one reader of incoming app links |
 | `pushTopic.ts` | `@capacitor/app`'s `App.getInfo().id` being the bundle id; the server's `POST /api/push/apns-token` taking an optional `topic` (ignored by servers that do not know it) |
 | `ForkPhoneHomeButton.tsx` | `useComposerRows` building `mobileModelAgentRow` as the phone composer's bottom row with the agent button as its last item, the `home` icon |
+| `relayDocuments.ts`, `homeDocument.test.tsx` | `useGuestFrameUrl` keying kept relay documents by `[runtimeKey, guestId, entry, instanceKey, enabled]` with `PluginPane`'s frame key (version, `revision`, grants) as `instanceKey`; the server raising `revision` when a folder install's page or script changes; `event-stream-ready` carrying a new `connectionId` per event-stream connection |
 | `ForkPhoneGuestPane.tsx` | `MobileApp`'s lazy `PluginPane` being used only for the guest page, with `mode` and `surface="page"`; the surface's content box having a fixed height; `MobileFullscreenSurface` drawing its bar as a `header` directly inside the `section[role="dialog"]`, with the title in its `div.flex-1` and nothing after it when there is no `trailing`; `MOBILE_HEADER_BUTTON_CLASS`; the root class `oc-keyboard-open` while the native keyboard is up; `entityById` and `time.archived` on sessions; the `arrow-go-back`, `add` and `settings-3` icons |
 
 ## Updating the fork

@@ -11,6 +11,7 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 
 import { escapeGoesHome, escapeTargetOf, goHome, isHomeOpen, keepHomeThroughAutoDraft, restoreSidebarAfterHome, useForkHomeStore } from './home';
 import { INBOX_GUEST_ID } from './inboxGuest';
+import { useRelayDocumentsPerConnection } from './relayDocuments';
 
 const lastSessionRestoreSettled = (): boolean => {
   if (useSessionUIStore.getState().currentSessionId) return true;
@@ -57,6 +58,7 @@ const launchedFor = new Set<string>();
 
 export const useForkHome = (available: boolean, keysOwnedElsewhere: () => boolean) => {
   useHomeFrameFocus(available);
+  useRelayDocumentsPerConnection();
 
   React.useEffect(() => {
     const runtime = getRuntimeKey();
