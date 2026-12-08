@@ -1,0 +1,3 @@
+# The iPhone app identity (ios-device.sh): the owner's values and the originals it keeps.
+ios.local.env
+.ios-device/
