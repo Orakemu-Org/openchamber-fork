@@ -76,7 +76,7 @@ interface ApnsDependencies {
   APNS_TOKENS_FILE_PATH: string;
   readSettingsFromDiskMigrated: () => Promise<{ apnsConfig?: JsonValue }>;
   relayKeyStore: RelayKeyStore;
-  getInvalidSessionKeys?: () => Promise<Set<string>>;
+  getInvalidSessionKeys?: () => Promise<Set<string>>; directConfigFork?: () => Promise<ApnsConfig | null>;
 }
 
 const APNS_TOKENS_VERSION = 1;
@@ -369,7 +369,7 @@ export const createApnsRuntime = (deps: ApnsDependencies) => {
   };
 
 
-  const resolveApnsConfig = async (): Promise<ApnsConfig | null> => {
+  const resolveApnsConfig = async (): Promise<ApnsConfig | null> => { if (deps.directConfigFork) return deps.directConfigFork();
     let keyId = trimmedEnv('OPENCHAMBER_APNS_KEY_ID');
     let teamId = trimmedEnv('OPENCHAMBER_APNS_TEAM_ID');
     let bundleId = trimmedEnv('OPENCHAMBER_APNS_BUNDLE_ID');
@@ -517,7 +517,7 @@ export const createApnsRuntime = (deps: ApnsDependencies) => {
     });
 
   const resolveRelayConfig = (): RelayConfig | null => {
-    if (trimmedEnv('OPENCHAMBER_PUSH_RELAY_DISABLED') === 'true') return null;
+    if (deps.directConfigFork || trimmedEnv('OPENCHAMBER_PUSH_RELAY_DISABLED') === 'true') return null;
     const url = trimmedEnv('OPENCHAMBER_PUSH_RELAY_URL') || DEFAULT_RELAY_URL;
     const override = (trimmedEnv('OPENCHAMBER_APNS_ENVIRONMENT') || '').toLowerCase();
     return {
