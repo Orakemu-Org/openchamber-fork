@@ -1,26 +1,29 @@
+import { eventMatchesShortcut } from '@/lib/shortcuts';
+
 export type ForkShortcutCommand = 'toggle-view' | 'focus-inbox' | 'next-needs-me' | 'snooze-card' | 'settle-card';
 
 type ForkShortcut = {
   command: ForkShortcutCommand;
   combo: string;
-  code: string;
 };
 
 export const FORK_SHORTCUTS: readonly ForkShortcut[] = [
-  { command: 'focus-inbox', combo: 'ctrl+alt+i', code: 'KeyI' },
-  { command: 'toggle-view', combo: 'ctrl+alt+f', code: 'KeyF' },
-  { command: 'next-needs-me', combo: 'ctrl+alt+n', code: 'KeyN' },
-  { command: 'snooze-card', combo: 'ctrl+alt+s', code: 'KeyS' },
-  { command: 'settle-card', combo: 'ctrl+alt+e', code: 'KeyE' },
+  { command: 'focus-inbox', combo: 'mod+.' },
+  { command: 'toggle-view', combo: 'ctrl+alt+f' },
+  { command: 'next-needs-me', combo: 'mod+shift+.' },
+  { command: 'snooze-card', combo: 'ctrl+alt+s' },
+  { command: 'settle-card', combo: 'ctrl+alt+e' },
 ];
 
 export const forkShortcutCombo = (command: ForkShortcutCommand): string => (
   FORK_SHORTCUTS.find((shortcut) => shortcut.command === command)?.combo ?? ''
 );
 
-type ShortcutKeyEvent = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'>;
+const withPhysicalPeriod = (event: KeyboardEvent): KeyboardEvent => (event.code === 'Period' && event.key !== '.'
+  ? new KeyboardEvent(event.type, { key: '.', code: event.code, ctrlKey: event.ctrlKey, altKey: event.altKey, metaKey: event.metaKey, shiftKey: event.shiftKey })
+  : event);
 
-export const matchForkShortcut = (event: ShortcutKeyEvent): ForkShortcutCommand | null => {
-  if (!event.ctrlKey || !event.altKey || event.metaKey || event.shiftKey) return null;
-  return FORK_SHORTCUTS.find((shortcut) => shortcut.code === event.code)?.command ?? null;
+export const matchForkShortcut = (event: KeyboardEvent): ForkShortcutCommand | null => {
+  const pressed = withPhysicalPeriod(event);
+  return FORK_SHORTCUTS.find((shortcut) => eventMatchesShortcut(pressed, shortcut.combo))?.command ?? null;
 };
