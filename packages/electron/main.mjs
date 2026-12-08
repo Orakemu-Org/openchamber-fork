@@ -4764,7 +4764,7 @@ const buildMacMenu = (locale = 'en') => {
     {
       label: t('help'),
       submenu: [
-        { label: t('keyboardShortcuts'), accelerator: 'Cmd+.', click: () => dispatchAction('help-dialog') },
+        { label: t('keyboardShortcuts'), click: () => dispatchAction('help-dialog') },
         { label: t('showDiagnostics'), accelerator: menuKey('show_diagnostics', 'Cmd+Shift+L'), click: () => dispatchAction('download-logs') },
         { label: t('toggleDeveloperTools'), accelerator: menuKey('toggle_developer_tools', 'Cmd+Alt+I'), click: () => openDevToolsForMenuTarget() },
         { type: 'separator' },
@@ -4882,7 +4882,7 @@ const buildAutoHiddenMenu = (locale = 'en') => {
     {
       label: t('help'),
       submenu: [
-        { label: t('keyboardShortcuts'), accelerator: 'Ctrl+.', click: () => dispatchAction('help-dialog') },
+        { label: t('keyboardShortcuts'), click: () => dispatchAction('help-dialog') },
         { label: t('showDiagnostics'), accelerator: menuKey('show_diagnostics', 'Ctrl+Shift+L'), click: () => dispatchAction('download-logs') },
         { type: 'separator' },
         { label: t('clearCache'), click: () => void handleInvoke(null, 'desktop_clear_cache') },
