@@ -33,15 +33,23 @@ seconds_since() { echo $(( $(date +%s) - $1 )); }
 
 command -v bun >/dev/null || fail "bun is not on PATH."
 # The iPhone identity (fork/ios-device.sh) is uncommitted on purpose: take it off for
-# the update and put it back at the end.
+# the update and put it back at the end. --check works in a throwaway worktree, so it
+# leaves the identity on and only looks past the files the identity changed.
 IOS_IDENTITY=0
-if [ -f fork/.ios-device/applied ]; then
+PENDING=$(git status --porcelain)
+if [ -f fork/.ios-device/applied ] && [ "$MODE" = check ]; then
+  IDENTITY_FILES=$(sed 1d fork/.ios-device/applied | sed 's#^#packages/mobile/ios/App/#')
+  PENDING=$(printf '%s\n' "$PENDING" | while read -r state path; do
+    [ -z "$path" ] || printf '%s\n' "$IDENTITY_FILES" | grep -qxF -- "$path" || echo "$state $path"
+  done)
+elif [ -f fork/.ios-device/applied ]; then
   say "Taking the iPhone app's identity off for the update"
   fork/ios-device.sh undo
   IOS_IDENTITY=1
   trap '[ $? -eq 0 ] || echo "The iPhone identity is off; after fixing the stop, run: fork/ios-device.sh apply" >&2' EXIT
+  PENDING=$(git status --porcelain)
 fi
-[ -z "$(git status --porcelain)" ] || fail "the working tree has uncommitted changes. Commit or remove them first."
+[ -z "$PENDING" ] || fail "the working tree has uncommitted changes. Commit or remove them first."
 git rev-parse --verify --quiet "refs/heads/$BRANCH" >/dev/null || fail "there is no local branch '$BRANCH'."
 
 # The fork must not run with the environment the official app injects into its shells.
