@@ -14,6 +14,7 @@ import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
 
 import { matchForkShortcut, matchTakenOverShortcut, type ForkShortcutCommand } from './forkShortcuts';
 import { openSidebar, toggleSidebarView } from './forkFocus';
+import { goHome } from './home';
 import { INBOX_GUEST_ID } from './inboxGuest';
 import { useForkSidebarViewStore } from './sidebarView';
 
@@ -24,7 +25,7 @@ const ownsKeys = (popup: Element): boolean => (
   && (popup.getAttribute('aria-modal') === 'true' || !document.getElementById('root')?.contains(popup))
 );
 
-const keysOwnedElsewhere = (): boolean => (
+export const keysOwnedElsewhere = (): boolean => (
   shortcutRegistry.isSuspended()
   || hasActiveSelectionToolbar()
   || Array.from(document.querySelectorAll(POPUPS)).some(ownsKeys)
@@ -87,6 +88,13 @@ const runCommand = (command: ForkShortcutCommand, context: ShortcutContext) => {
       openSidebar();
       viewStore.requestFrameFocus();
       return;
+    case 'go-home':
+      if (!context.inboxAvailable) {
+        toast.info(INBOX_INACTIVE);
+        return;
+      }
+      goHome();
+      return;
     case 'new-thread':
       openSidebar();
       viewStore.requestFrameFocus();
@@ -116,7 +124,7 @@ export const useForkShortcuts = (inboxAvailable: boolean) => {
     };
     const handleTakenOverKeyDown = (event: KeyboardEvent) => {
       if (!contextRef.current.inboxAvailable || event.defaultPrevented || event.repeat || isIMECompositionEvent(event)) return;
-      const command = matchTakenOverShortcut(event);
+      const command = matchTakenOverShortcut(event) ?? (matchForkShortcut(event) === 'go-home' ? 'go-home' : null);
       if (!command || keysOwnedElsewhere()) return;
       event.preventDefault();
       event.stopImmediatePropagation();

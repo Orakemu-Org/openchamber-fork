@@ -22,6 +22,7 @@ import { useGuestPages } from '@/hooks/useGuestSurfaces';
 import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { ForkSidebarBody } from '@/fork/ForkSidebarBody';
+import { autoDraftUnderHomeFork } from '@/fork/home';
 import { SessionDialogs } from '@/components/session/SessionDialogs';
 import { LeadAppearanceHost } from '@/components/session/LeadAppearance';
 import { SpaceActionsSheet, SpaceDeleteDialog } from '@/components/session/spaces/SpaceActions';
@@ -148,7 +149,7 @@ export const MainLayout: React.FC = () => {
         const unsubscribeSession = useSessionUIStore.subscribe((state, prev) => {
             const sessionSelected = Boolean(state.currentSessionId) && state.currentSessionId !== prev.currentSessionId;
             const draftOpened = Boolean(state.newSessionDraft?.open) && state.newSessionDraft !== prev.newSessionDraft;
-            if (sessionSelected || draftOpened) closeSurfacePages();
+            if (sessionSelected || (draftOpened && !autoDraftUnderHomeFork())) closeSurfacePages();
         });
         return () => {
             unsubscribeSession();
