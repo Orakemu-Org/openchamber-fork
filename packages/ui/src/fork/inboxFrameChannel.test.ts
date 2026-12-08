@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { INBOX_FRAME_CHANNEL, inboxFrameMessageSchema, isInboxFrame } from './inboxFrameChannel';
+import { INBOX_FRAME_CHANNEL, inboxFrameHello, inboxFrameMessageSchema, inboxFrameRequestSchema, isInboxFrame } from './inboxFrameChannel';
 
 type PostedMessage = Record<string, string | number | boolean> | string | null;
 
@@ -33,5 +33,30 @@ describe('Inbox frame channel', () => {
     expect(isInboxFrame({ inPane: false, title: 'Inbox' }, 'Inbox')).toBe(true);
     expect(isInboxFrame({ inPane: false, title: 'Tracker' }, 'Inbox')).toBe(false);
     expect(isInboxFrame({ inPane: false, title: 'Inbox' }, undefined)).toBe(false);
+  });
+});
+
+describe('Inbox frame channel, version 2', () => {
+  const request = (data: Record<string, unknown>) => inboxFrameRequestSchema.safeParse({ channel: INBOX_FRAME_CHANNEL, v: 2, id: 'r1', ...data });
+
+  test('reads requests with an id, each action with exactly its payload', () => {
+    expect(request({ action: 'hello' }).success).toBe(true);
+    expect(request({ action: 'return-focus' }).success).toBe(true);
+    expect(request({ action: 'list-skills', payload: { projectId: 'p1' } }).success).toBe(true);
+    expect(request({ action: 'list-skills', payload: { directory: '/work/a', text: 'Use $writer' } }).success).toBe(true);
+  });
+
+  test('refuses anything else: no id, unknown action, extra keys, a wrong payload, version 1 shapes', () => {
+    expect(inboxFrameRequestSchema.safeParse({ channel: INBOX_FRAME_CHANNEL, v: 2, action: 'hello' }).success).toBe(false);
+    expect(request({ action: 'open-settings' }).success).toBe(false);
+    expect(request({ action: 'hello', extra: 1 }).success).toBe(false);
+    expect(request({ action: 'list-skills', payload: { projectId: 'p1', other: true } }).success).toBe(false);
+    expect(request({ action: 'list-skills' }).success).toBe(false);
+    expect(inboxFrameRequestSchema.safeParse({ channel: INBOX_FRAME_CHANNEL, v: 1, id: 'r1', action: 'hello' }).success).toBe(false);
+    expect(request({ id: '', action: 'hello' }).success).toBe(false);
+  });
+
+  test('hello names the version and every action', () => {
+    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills'] });
   });
 });
