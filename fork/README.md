@@ -44,7 +44,7 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/apps/MobileApp.tsx` | 1 line, no line added (the file is over the size limit): the lazy `PluginPane` used only for guest pages loads `ForkPhoneGuestPane` instead |
 | `packages/ui/src/apps/MobileSessionsSheet.tsx` | 5 lines: import, `ForkPhoneSidebarSwitch` in the drawer header, `ForkPhoneSessionsOnly` around the header actions, `ForkPhoneSidebarBody` around the list part of the drawer (the file is at its 800-line limit now) |
 | `packages/ui/src/apps/deepLinks.ts` | 2 lines: links in the iPhone app's own scheme (`appLinks.ts`) read like `openchamber://` links |
-| `packages/ui/src/components/chat/composer/input/useComposerRows.tsx` | 2 lines: import and `ForkPhoneHomeButton` at the start of the phone's model row |
+| `packages/ui/src/components/chat/composer/input/useComposerRows.tsx` | 1 import line, and `ForkPhoneHomeSlot` wrapping the agent button at the end of the phone's model row (same lines) |
 
 Upstream tests that fail on purpose and are not run by `update.sh`:
 `packages/electron/scripts/canary-build-config.test.mjs` (expects the official
@@ -88,8 +88,8 @@ conflict, so the smoke test below checks each of them:
 | `useForkPhoneShell.ts` | one `MobileSessionsSheet` being mounted at all times while connected (the phone's drawer, or the tablet's sidebar even when hidden), which mounts it through `ForkPhoneSidebarBody`; `document.visibilitychange` firing when the app returns to the foreground; `getRuntimeKey` naming the connection |
 | `ForkPhoneSidebar.tsx` | `MobileSessionsSheet`'s `surfaceContent` (search, empty state, list) being one block above the footer, the drawer's `close` callback, `GuestIcon` and `guestPackageIconSrc`, `PluginPane` with `INBOX_PANEL_MODE` |
 | `appLinks.ts` | `parseDeepLink` being the one reader of incoming app links |
-| `ForkPhoneHomeButton.tsx` | `useComposerRows` building `mobileModelAgentRow` as the phone composer's bottom row, the `home` icon |
-| `ForkPhoneGuestPane.tsx` | `MobileApp`'s lazy `PluginPane` being used only for the guest page, with `mode` and `surface="page"`; the surface's content box having a fixed height; the root class `oc-keyboard-open` while the native keyboard is up; `entityById` and `time.archived` on sessions; the `arrow-go-back` icon |
+| `ForkPhoneHomeButton.tsx` | `useComposerRows` building `mobileModelAgentRow` as the phone composer's bottom row with the agent button as its last item, the `home` icon |
+| `ForkPhoneGuestPane.tsx` | `MobileApp`'s lazy `PluginPane` being used only for the guest page, with `mode` and `surface="page"`; the surface's content box having a fixed height; `MobileFullscreenSurface` drawing its bar as a `header` directly inside the `section[role="dialog"]`, with the title in its `div.flex-1` and nothing after it when there is no `trailing`; `MOBILE_HEADER_BUTTON_CLASS`; the root class `oc-keyboard-open` while the native keyboard is up; `entityById` and `time.archived` on sessions; the `arrow-go-back`, `add` and `settings-3` icons |
 
 ## Updating the fork
 

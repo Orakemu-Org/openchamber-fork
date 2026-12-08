@@ -82,12 +82,22 @@ describe('Inbox frame channel, version 2', () => {
   });
 
   test('a phone frame is offered no key-only action and no home key, and is refused the actions', () => {
-    expect(inboxFrameHello('phone')).toEqual({ version: 2, actions: ['hello', 'list-skills', 'open-draft', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage'], pending: [], homeKey: null });
+    expect(inboxFrameHello('phone')).toEqual({ version: 2, actions: ['hello', 'list-skills', 'open-draft', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status'], pending: [], homeKey: null });
     for (const action of ['return-focus', 'switch-view', 'new-thread'] as const) {
       expect(frameDeviceOffers('phone', action)).toBe(false);
       expect(frameDeviceOffers('desktop', action)).toBe(true);
     }
     expect(frameDeviceOffers('phone', 'rename')).toBe(true);
+  });
+
+  test('only a phone frame may report the page status for the phone\'s bar', () => {
+    expect(frameDeviceOffers('phone', 'page-status')).toBe(true);
+    expect(frameDeviceOffers('desktop', 'page-status')).toBe(false);
+    const status = (payload: unknown) => inboxFrameRequestSchema.safeParse({ channel: INBOX_FRAME_CHANNEL, v: 2, id: 's1', action: 'page-status', payload }).success;
+    expect(status({ text: 'All quiet', attention: false })).toBe(true);
+    expect(status({ text: ' ', attention: false })).toBe(false);
+    expect(status({ text: 'x'.repeat(61), attention: true })).toBe(false);
+    expect(status({ text: 'All quiet' })).toBe(false);
   });
 });
 
