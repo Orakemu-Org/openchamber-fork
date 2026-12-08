@@ -7,8 +7,8 @@ type ForkShortcut = {
 };
 
 export const FORK_SHORTCUTS: readonly ForkShortcut[] = [
-  { command: 'toggle-view', combo: 'ctrl+alt+i', code: 'KeyI' },
-  { command: 'focus-inbox', combo: 'ctrl+alt+f', code: 'KeyF' },
+  { command: 'focus-inbox', combo: 'ctrl+alt+i', code: 'KeyI' },
+  { command: 'toggle-view', combo: 'ctrl+alt+f', code: 'KeyF' },
   { command: 'next-needs-me', combo: 'ctrl+alt+n', code: 'KeyN' },
   { command: 'snooze-card', combo: 'ctrl+alt+s', code: 'KeyS' },
   { command: 'settle-card', combo: 'ctrl+alt+e', code: 'KeyE' },
