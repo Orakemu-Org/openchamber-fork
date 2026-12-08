@@ -4694,7 +4694,7 @@ const buildMacMenu = (locale = 'en') => {
         { type: 'separator' },
         roleItem('services', 'services'),
         { type: 'separator' },
-        roleItem('hide', 'hide'),
+        { ...roleItem('hide', 'hide'), accelerator: '' },
         roleItem('hideOthers', 'hideOthers'),
         { type: 'separator' },
         roleItem('quit', 'quit'),

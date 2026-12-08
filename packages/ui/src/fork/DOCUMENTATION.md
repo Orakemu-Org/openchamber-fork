@@ -26,8 +26,9 @@ rebase onto a new release touches as few upstream lines as possible.
   keyboard back to the chat's message box.
 - `inboxFrameChannel.ts`: the private channel with the Inbox frame. Version 1
   is the two fire-and-forget messages `return-focus` and `switch-view`. Version
-  2 has requests with ids and answers: `hello` (the version, the actions and a
-  kept event), `return-focus`, `switch-view`, `list-skills` (a project's skills,
+  2 has requests with ids and answers: `hello` (the version, the actions, a
+  kept event and `homeKey`, the home key the Inbox names on its Home button),
+  `return-focus`, `switch-view`, `list-skills` (a project's skills,
   and the `$name` mentions in a text), `open-draft` (the app's own draft for a
   project, in its folder or a new worktree) and `new-thread`; and one event the
   fork pushes, `new-thread`.
@@ -111,7 +112,8 @@ routine, the smoke test and how to install and roll back are in
   and Shift exactly as written. The host compares characters and Shift turns
   "." into ">", so the fork hands it the Period key by its code. The desktop
   app's Help menu no longer claims `Cmd+.` (`packages/electron/main.mjs`), or the
-  key would never reach the page. They do nothing while the
+  key would never reach the page; for the same reason the macOS app menu's Hide
+  item has no key, so `mod+h` (Command-H) goes home and never hides the app. They do nothing while the
   shortcut registry is suspended (Settings recorder, menus that suspend it, the
   selection toolbar), while a portalled menu, dialog or listbox or a modal
   dialog is shown, during IME composition, on key repeat, or when the event was
@@ -153,8 +155,9 @@ routine, the smoke test and how to install and roll back are in
   or the loaded session list no longer has it, so the restore cannot close home
   afterwards. It also opens when no session is left open (the current session
   goes away in an update that opens no draft of the owner's; the automatic
-  draft comes later; with home already open it stays), and on `ctrl+alt+h`
-  from anywhere, the Inbox frames included. It
+  draft comes later; with home already open it stays), and on `mod+h`
+  from anywhere, the Inbox frames included (off macOS, Ctrl+H in a focused
+  terminal stays the terminal's Backspace). It
   closes as every full-screen page does: a session or a draft the owner opens,
   or another page. When it closes, the sidebar comes back if `hiddenByHome` is
   set; opening the sidebar by hand while on home clears the flag. With "open
@@ -275,9 +278,19 @@ the same revision means the draft is the automatic one. Suppressing the
 automatic draft while home shows was rejected: the chat would stay empty after
 leaving home without a session.
 
-### Why `ctrl+alt+h` is taken in the capture phase
+### Why home is `mod+h`, taken in the capture phase
+
+Home is the key used most, so it got the short chord: `mod+h` replaced
+`ctrl+alt+h` (Inbox 4.3). On macOS Command-H belonged to the app menu's Hide, a
+native key equivalent that fires before the page sees the key; the Hide item
+keeps its place without a key (`accelerator: ''`, which Electron keeps instead
+of the role's default `Command+H`). Hide Others keeps Command-Option-H. The
+Windows and Linux menus bind no Ctrl+H. A terminal there reads Ctrl+H as
+Backspace, so a focused terminal keeps it; on macOS a terminal never encodes
+Command keys.
 
 The other fork keys listen in the bubble phase and skip handled events. In the
-message box CodeMirror's macOS keymap cancels `Ctrl-H` (delete backward) with
-Option held too, so home never opened from the chat. The capture listener that
-takes over `mod+shift+n` takes `ctrl+alt+h` as well, before the editor sees it.
+message box CodeMirror cancels its own bindings of the H key (macOS `Ctrl-H`,
+delete backward), so home would not open from the chat. The capture listener
+that takes over `mod+shift+n` takes the home key as well, before the editor
+sees it.

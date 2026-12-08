@@ -1,4 +1,5 @@
 import { eventMatchesShortcut } from '@/lib/shortcuts';
+import { isTerminalEventTarget } from '@/lib/terminalFocus';
 
 export type ForkShortcutCommand = 'toggle-view' | 'focus-inbox' | 'next-needs-me' | 'snooze-card' | 'settle-card' | 'new-thread' | 'go-home';
 
@@ -13,7 +14,7 @@ export const FORK_SHORTCUTS: readonly ForkShortcut[] = [
   { command: 'next-needs-me', combo: 'mod+shift+.' },
   { command: 'snooze-card', combo: 'ctrl+alt+s' },
   { command: 'settle-card', combo: 'ctrl+alt+e' },
-  { command: 'go-home', combo: 'ctrl+alt+h' },
+  { command: 'go-home', combo: 'mod+h' },
 ];
 
 export const TAKEN_OVER_SHORTCUTS: readonly (ForkShortcut & { upstreamAction: string })[] = [
@@ -34,5 +35,7 @@ const withPhysicalPeriod = (event: KeyboardEvent): KeyboardEvent => (event.code 
 
 export const matchForkShortcut = (event: KeyboardEvent): ForkShortcutCommand | null => {
   const pressed = withPhysicalPeriod(event);
-  return FORK_SHORTCUTS.find((shortcut) => eventMatchesShortcut(pressed, shortcut.combo))?.command ?? null;
+  const command = FORK_SHORTCUTS.find((shortcut) => eventMatchesShortcut(pressed, shortcut.combo))?.command ?? null;
+  if (command === 'go-home' && event.ctrlKey && isTerminalEventTarget(event.target)) return null;
+  return command;
 };

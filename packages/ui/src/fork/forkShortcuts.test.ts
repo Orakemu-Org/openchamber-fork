@@ -84,4 +84,30 @@ describe('fork shortcuts', () => {
     expect(withMod({ key: 'n', code: 'KeyN' })).toEqual([]);
     expect(matchTakenOverShortcut(press({ key: 'N', code: 'KeyN', shift: true }))).toBeNull();
   });
+
+  test('goes home on mod+h, no longer on ctrl+alt+h, and leaves Ctrl+H to a focused terminal', () => {
+    // Here, as off macOS, mod is Control (on macOS it is Command, which a terminal never encodes).
+    expect(matchForkShortcut(press({ key: 'h', code: 'KeyH', ctrl: true }))).toBe('go-home');
+    expect(matchForkShortcut(press({ key: '˙', code: 'KeyH', ctrl: true, alt: true }))).toBeNull();
+    expect(matchForkShortcut(press({ key: 'H', code: 'KeyH', ctrl: true, shift: true }))).toBeNull();
+    const previousElement = Object.getOwnPropertyDescriptor(globalThis, 'Element');
+    Object.defineProperty(globalThis, 'Element', { configurable: true, writable: true, value: dom.Element });
+    try {
+      dom.document.body.innerHTML = '<div data-terminal-owner="main"><textarea id="term"></textarea></div><textarea id="composer"></textarea>';
+      const matchOn = (id: string) => {
+        let command: string | null = 'unset';
+        const target = dom.document.getElementById(id)!;
+        target.addEventListener('keydown', (event) => {
+          if (event instanceof KeyboardEvent) command = matchForkShortcut(event);
+        });
+        target.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'h', code: 'KeyH', ctrlKey: true, bubbles: true }));
+        return command;
+      };
+      expect(matchOn('term')).toBeNull();
+      expect(matchOn('composer')).toBe('go-home');
+    } finally {
+      if (previousElement) Object.defineProperty(globalThis, 'Element', previousElement);
+      else Reflect.deleteProperty(globalThis, 'Element');
+    }
+  });
 });
