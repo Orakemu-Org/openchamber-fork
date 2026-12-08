@@ -126,7 +126,7 @@ export const useForkHome = (available: boolean, keysOwnedElsewhere: () => boolea
     const onBubble = (event: KeyboardEvent) => {
       if (armed !== event) return;
       armed = null;
-      if (!event.defaultPrevented) goHome();
+      if (!event.defaultPrevented) goHome('owner');
     };
     window.addEventListener('keydown', onCapture, true);
     window.addEventListener('keydown', onBubble);

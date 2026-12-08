@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 
-import { autoDraftUnderHomeFork, escapeGoesHome, escapeTargetOf, goHome, isHomeOpen, keepHomeThroughAutoDraft, restoreSidebarAfterHome, useForkHomeStore, type EscapeScene } from './home';
+import { autoDraftUnderHomeFork, escapeGoesHome, escapeTargetOf, goHome, homeKeyAction, isHomeOpen, toggleHome, keepHomeThroughAutoDraft, restoreSidebarAfterHome, useForkHomeStore, type EscapeScene } from './home';
 
 const dom = new Window();
 const GLOBALS = ['Element', 'HTMLInputElement', 'HTMLTextAreaElement', 'document'] as const;
@@ -77,6 +78,43 @@ describe('fork: home', () => {
     restoreSidebarAfterHome();
     expect(useUIStore.getState().isSidebarOpen).toBe(true);
     expect(useForkHomeStore.getState().hiddenByHome).toBe(false);
+  });
+
+  test('the home key on home goes back to the thread the owner left, and does nothing without one', () => {
+    expect(homeKeyAction({ homeOpen: false, threadBeforeHome: null, threadAlive: false })).toBe('open-home');
+    expect(homeKeyAction({ homeOpen: true, threadBeforeHome: 's1', threadAlive: true })).toBe('return');
+    expect(homeKeyAction({ homeOpen: true, threadBeforeHome: 's1', threadAlive: false })).toBe('nothing');
+    expect(homeKeyAction({ homeOpen: true, threadBeforeHome: null, threadAlive: false })).toBe('nothing');
+
+    const onThread = (id: string) => useSessionUIStore.setState((state) => ({ currentSessionId: id, newSessionDraft: { ...state.newSessionDraft, open: false } }));
+    // SAFETY: toggleHome reads only the ids of the active sessions; the rest of a Session does not matter here.
+    const alive = (ids: string[]) => useGlobalSessionsStore.setState({ activeSessions: ids.map((id) => ({ id })) as never });
+    alive(['s1', 's2']);
+    useUIStore.getState().setOpenGuestPage(null);
+    onThread('s1');
+    expect(toggleHome()).toBe('open-home');
+    expect(isHomeOpen()).toBe(true);
+    expect(toggleHome()).toBe('return');
+    expect(isHomeOpen()).toBe(false);
+    // The thread opened from home is the one the key comes back to.
+    expect(toggleHome()).toBe('open-home');
+    onThread('s2');
+    useUIStore.getState().setOpenGuestPage(null);
+    expect(toggleHome()).toBe('open-home');
+    expect(toggleHome()).toBe('return');
+    expect(useSessionUIStore.getState().currentSessionId).toBe('s2');
+    // Home the app opened (launch, no session left) has no thread to go back to.
+    useUIStore.getState().setOpenGuestPage(null);
+    goHome();
+    expect(toggleHome()).toBe('nothing');
+    expect(isHomeOpen()).toBe(true);
+    // The thread was archived meanwhile.
+    useUIStore.getState().setOpenGuestPage(null);
+    expect(toggleHome()).toBe('open-home');
+    alive(['s1']);
+    expect(toggleHome()).toBe('nothing');
+    expect(isHomeOpen()).toBe(true);
+    useUIStore.getState().setOpenGuestPage(null);
   });
 
   test('the two settings start on and change one at a time', () => {

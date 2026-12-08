@@ -2,8 +2,9 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { getAdmissionNavigationRevision } from '@/sync/session-ui-store';
+import { getAdmissionNavigationRevision, useSessionUIStore } from '@/sync/session-ui-store';
 
 import { INBOX_GUEST_ID } from './inboxGuest';
 
@@ -46,11 +47,23 @@ export const useForkHomeStore = create<ForkHomeState>()(
 );
 
 let revisionAtHome = -1;
+let threadBeforeHome: string | null = null;
 
 export const isHomeOpen = (): boolean => useUIStore.getState().openGuestPageId === INBOX_GUEST_ID;
 
-export const goHome = () => {
+type HomeKeyScene = { homeOpen: boolean; threadBeforeHome: string | null; threadAlive: boolean };
+
+export const homeKeyAction = (scene: HomeKeyScene): 'open-home' | 'return' | 'nothing' => {
+  if (!scene.homeOpen) return 'open-home';
+  return scene.threadBeforeHome && scene.threadAlive ? 'return' : 'nothing';
+};
+
+export const goHome = (from: 'owner' | 'app' = 'app') => {
   const ui = useUIStore.getState();
+  if (ui.openGuestPageId !== INBOX_GUEST_ID) {
+    const sessions = useSessionUIStore.getState();
+    threadBeforeHome = from === 'owner' && !sessions.newSessionDraft.open ? sessions.currentSessionId : null;
+  }
   revisionAtHome = getAdmissionNavigationRevision();
   if (ui.isSidebarOpen) {
     ui.setSidebarOpen(false);
@@ -58,6 +71,21 @@ export const goHome = () => {
   }
   if (ui.openGuestPageId !== INBOX_GUEST_ID) ui.setOpenGuestPage(INBOX_GUEST_ID);
   useForkHomeStore.setState((state) => ({ focusRequest: state.focusRequest + 1 }));
+};
+
+export const toggleHome = (): ReturnType<typeof homeKeyAction> => {
+  const target = threadBeforeHome;
+  const action = homeKeyAction({
+    homeOpen: isHomeOpen(),
+    threadBeforeHome: target,
+    threadAlive: target !== null && useGlobalSessionsStore.getState().activeSessions.some((session) => session.id === target),
+  });
+  if (action === 'open-home') goHome('owner');
+  if (action !== 'return' || !target) return action;
+  const sessions = useSessionUIStore.getState();
+  if (sessions.currentSessionId !== target) void sessions.setCurrentSession(target);
+  useUIStore.getState().setOpenGuestPage(null);
+  return action;
 };
 
 export const keepHomeThroughAutoDraft = () => {

@@ -13,8 +13,8 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
 
 import { matchForkShortcut, matchTakenOverShortcut, type ForkShortcutCommand } from './forkShortcuts';
-import { openSidebar, toggleSidebarView } from './forkFocus';
-import { goHome } from './home';
+import { openSidebar, returnKeyboardToChat, toggleSidebarView } from './forkFocus';
+import { toggleHome } from './home';
 import { INBOX_GUEST_ID } from './inboxGuest';
 import { useForkSidebarViewStore } from './sidebarView';
 
@@ -93,7 +93,7 @@ const runCommand = (command: ForkShortcutCommand, context: ShortcutContext) => {
         toast.info(INBOX_INACTIVE);
         return;
       }
-      goHome();
+      if (toggleHome() === 'return') returnKeyboardToChat();
       return;
     case 'new-thread':
       openSidebar();
