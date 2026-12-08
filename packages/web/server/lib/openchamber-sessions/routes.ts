@@ -52,7 +52,7 @@ import { assertExistingBranchAvailable, resolvePullRequestInput, resolveWorktree
 import { hasMessage } from './contracts.js';
 import { readPromptOrigin, readSessionTitle } from './session-title.js';
 import type { AgentInfo, ModelInfo, SessionPromptInput, SessionForkInput, SessionSwitchModelInput } from '@opencode/client';
-import type { SessionClient } from './opencode-client-contract.js';
+import type { SessionClient } from './opencode-client-contract.js'; import { readSkillNamesFork, sendPromptWithSkillsFork } from './prompt-skills.fork.js';
 import type { Application, Request, Response } from '../shared/http-contracts.js';
 import type { WorktreeSetup, WorktreeSetupInput, DirectoryValidation } from '../projects/contracts.js';
 import type { createChatsScope } from '../scheduled-tasks/chats-scope.js';
@@ -85,7 +85,7 @@ export interface SessionPayload {
   variant?: unknown;
   promptedBySessionId?: unknown;
   messageId?: unknown;
-  carry?: unknown;
+  carry?: unknown; skills?: unknown;
 }
 
 interface SessionSettings {
@@ -190,7 +190,7 @@ interface DispatchInput extends SessionSelectionInput {
   prompt: string;
   goalInput: Extract<GoalInput, { ok: true }>;
   clearResponseStyle?: boolean;
-  promptedBySessionId?: string | null;
+  promptedBySessionId?: string | null; skills?: readonly string[];
 }
 interface DispatchResult extends Selection {
   model: ModelSelection;
@@ -868,7 +868,7 @@ export const createOpenChamberSessionService = (dependencies: SessionServiceDepe
     requestedVariant,
     reuseSessionSelection = false,
     clearResponseStyle = true,
-    promptedBySessionId = null,
+    promptedBySessionId = null, skills = [],
   }: DispatchInput): Promise<DispatchResult> => {
     let { model, agent, variant } = await selectForSession({
       client, sessionID, directory, projectId, requestedModel, requestedAgent, requestedVariant, reuseSessionSelection,
@@ -961,7 +961,7 @@ export const createOpenChamberSessionService = (dependencies: SessionServiceDepe
         if (promptedBySessionId) {
           promptInput.metadata = { openchamber: { promptedBy: await readPromptOrigin(client, promptedBySessionId) } };
         }
-        const sent = await client.session.prompt(promptInput);
+        const sent = await sendPromptWithSkillsFork(client, sessionID, promptInput, skills);
         landedMessageID = asNonEmptyString(sent?.id);
         if (goalInput.enabled) {
           await client.session.synthetic({
@@ -1232,7 +1232,7 @@ export const createOpenChamberSessionService = (dependencies: SessionServiceDepe
         requestedModel: selection.model,
         requestedAgent: selection.agent,
         requestedVariant: selection.variant,
-        promptedBySessionId: asNonEmptyString(payload.promptedBySessionId),
+        promptedBySessionId: asNonEmptyString(payload.promptedBySessionId), skills: readSkillNamesFork(payload.skills),
       });
     }
 
@@ -1392,7 +1392,7 @@ export const createOpenChamberSessionService = (dependencies: SessionServiceDepe
         requestedVariant: asNonEmptyString(payload.variant),
         reuseSessionSelection: true,
         clearResponseStyle: action === 'fork',
-        promptedBySessionId: asNonEmptyString(payload.promptedBySessionId),
+        promptedBySessionId: asNonEmptyString(payload.promptedBySessionId), skills: readSkillNamesFork(payload.skills),
       });
       if (action === 'send' && dispatch.promptDispatched) await restoreAfterSend(client, targetSessionID);
       const result: ExistingResult = {

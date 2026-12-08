@@ -37,6 +37,7 @@ import { useSelectionStore } from '@/sync/selection-store';
 import { getAllSyncSessions, getDirectoryState } from '@/sync/sync-refs';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { updateExtensionSessionLinks } from '@/sync/extension-session-links';
+import { guestMessageSkills } from '@/fork/guestSkills';
 
 type TranslateFn = (key: I18nKey, params?: I18nParams) => string;
 
@@ -149,6 +150,7 @@ const sendGuestFirstMessage = async (
 ): Promise<'sent' | 'no-model' | 'failed'> => {
   if (!selection) return 'no-model';
   try {
+    const skills = await guestMessageSkills(text, directory);
     await useSessionUIStore.getState().sendMessage(
       text,
       selection.providerID,
@@ -159,7 +161,7 @@ const sendGuestFirstMessage = async (
       undefined,
       selection.variant,
       undefined,
-      { sessionId, directory },
+      { sessionId, directory, skills },
     );
     return 'sent';
   } catch {

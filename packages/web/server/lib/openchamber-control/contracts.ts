@@ -33,6 +33,7 @@ export interface SessionControlExecute {
 }
 
 export interface ControlInput {
+  skills?: unknown;
   name?: unknown;
   title?: unknown;
   model?: unknown;

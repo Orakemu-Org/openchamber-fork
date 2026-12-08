@@ -2,11 +2,15 @@ import React from 'react';
 import { z } from 'zod';
 
 import { useGuestsStore } from '@/lib/guests/store';
+import { useProjectsStore } from '@/stores/useProjectsStore';
 
 import { returnKeyboardToChat, toggleSidebarView } from './forkFocus';
+import { availableSkillsFor, skillMentionsIn } from './guestSkills';
 import { INBOX_GUEST_ID } from './inboxGuest';
 
 export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
+
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills'] as const;
 
 export const inboxFrameMessageSchema = z.strictObject({
   channel: z.literal(INBOX_FRAME_CHANNEL),
@@ -14,8 +18,82 @@ export const inboxFrameMessageSchema = z.strictObject({
   action: z.enum(['return-focus', 'switch-view']),
 });
 
+const envelope = { channel: z.literal(INBOX_FRAME_CHANNEL), v: z.literal(2), id: z.string().min(1).max(64) };
+
+export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
+  z.strictObject({ ...envelope, action: z.literal('hello') }),
+  z.strictObject({ ...envelope, action: z.literal('return-focus') }),
+  z.strictObject({ ...envelope, action: z.literal('switch-view') }),
+  z.strictObject({
+    ...envelope,
+    action: z.literal('list-skills'),
+    payload: z.strictObject({
+      projectId: z.string().min(1).max(256).optional(),
+      directory: z.string().min(1).max(4096).optional(),
+      text: z.string().max(16_000).optional(),
+    }),
+  }),
+]);
+
+type InboxFrameRequest = z.infer<typeof inboxFrameRequestSchema>;
+
+type ListedSkill = { name: string; description: string; scope: 'project' | 'user' };
+
+type InboxFrameResult =
+  | { version: 2; actions: readonly string[] }
+  | { done: true }
+  | { skills: ListedSkill[]; mentions: string[] };
+
+export const inboxFrameHello = () => ({ version: 2 as const, actions: [...INBOX_FRAME_ACTIONS] });
+
 export const isInboxFrame = (frame: { inPane: boolean; title: string }, inboxName: string | undefined) =>
   frame.inPane || (inboxName !== undefined && frame.title === inboxName);
+
+class ChannelError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
+
+const skillsDirectory = (payload: { projectId?: string; directory?: string }): string | null => {
+  if (!payload.projectId) return payload.directory ?? null;
+  const project = useProjectsStore.getState().projects.find((entry) => entry.id === payload.projectId);
+  if (!project) throw new ChannelError('NOT_FOUND', 'No such project.');
+  return project.path;
+};
+
+const answer = async (request: InboxFrameRequest): Promise<InboxFrameResult> => {
+  switch (request.action) {
+    case 'hello':
+      return inboxFrameHello();
+    case 'return-focus':
+      returnKeyboardToChat();
+      return { done: true };
+    case 'switch-view':
+      toggleSidebarView();
+      return { done: true };
+    case 'list-skills': {
+      const directory = skillsDirectory(request.payload);
+      const skills = await availableSkillsFor(directory);
+      return {
+        skills: skills.slice(0, 500).map((skill) => ({ name: skill.name, description: (skill.description ?? '').slice(0, 300), scope: skill.scope })),
+        mentions: request.payload.text === undefined ? [] : await skillMentionsIn(request.payload.text, directory),
+      };
+    }
+  }
+};
+
+const answerFrame = async (frame: HTMLIFrameElement, request: InboxFrameRequest) => {
+  const target = frame.contentWindow;
+  if (!target) return;
+  try {
+    const result = await answer(request);
+    target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, replyTo: request.id, ok: true, result }, '*');
+  } catch (error) {
+    const known = error instanceof ChannelError ? error : new ChannelError('FAILED', 'The request failed.');
+    target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, replyTo: request.id, ok: false, error: { code: known.code, message: known.message } }, '*');
+  }
+};
 
 export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<HTMLElement | null>) => {
   React.useEffect(() => {
@@ -25,10 +103,14 @@ export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<
       const frame = Array.from(document.querySelectorAll('iframe')).find((candidate) => candidate.contentWindow === event.source);
       const inboxName = useGuestsStore.getState().guests.find((guest) => guest.id === INBOX_GUEST_ID)?.name;
       if (!frame || !isInboxFrame({ inPane: Boolean(paneRef.current?.contains(frame)), title: frame.title }, inboxName)) return;
-      const parsed = inboxFrameMessageSchema.safeParse(event.data);
-      if (!parsed.success) return;
-      if (parsed.data.action === 'return-focus') returnKeyboardToChat();
-      else toggleSidebarView();
+      const legacy = inboxFrameMessageSchema.safeParse(event.data);
+      if (legacy.success) {
+        if (legacy.data.action === 'return-focus') returnKeyboardToChat();
+        else toggleSidebarView();
+        return;
+      }
+      const parsed = inboxFrameRequestSchema.safeParse(event.data);
+      if (parsed.success) void answerFrame(frame, parsed.data);
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);

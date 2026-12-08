@@ -1,4 +1,4 @@
-import { asNonEmptyString, isBoolean, isRecord } from '../shared/guards.js';
+import { asNonEmptyString, isBoolean, isRecord } from '../shared/guards.js'; import { readSkillNamesFork } from '../openchamber-sessions/prompt-skills.fork.js';
 import { extractTextMessages, type MessageRecord, type TextMessage } from './session-text-messages.js';
 import path from 'node:path';
 import nodeFsPromises from 'node:fs/promises';
@@ -147,7 +147,7 @@ interface SessionPayload {
   setUpstream?: boolean;
   messageId?: string;
   pullRequest?: unknown;
-  promptedBySessionId?: string;
+  promptedBySessionId?: string; skills?: string[];
 }
 export interface SessionActionResult {
   sessionId: string;
@@ -748,7 +748,7 @@ export const createOpenChamberControlService = (dependencies: ControlDependencie
     }
     if (isBoolean(input.setUpstream)) payload.setUpstream = input.setUpstream;
     if (hasText(input.messageId)) payload.messageId = input.messageId.trim();
-    if (input.pullRequest !== undefined) payload.pullRequest = input.pullRequest;
+    if (input.pullRequest !== undefined) payload.pullRequest = input.pullRequest; if (input.skills !== undefined) payload.skills = readSkillNamesFork(input.skills);
     if (parentSessionID && !(action === 'session.send' && sessionID === parentSessionID)) {
       payload.promptedBySessionId = parentSessionID;
     }

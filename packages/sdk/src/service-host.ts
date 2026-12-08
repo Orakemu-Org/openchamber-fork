@@ -87,6 +87,7 @@ export type ServiceSessionStart = {
   branch?: string;
   folder?: string;
   link?: { url: string; title: string; kind: 'change' | 'issue'; identifier?: string };
+  skills?: string[];
 };
 
 export type ServiceSessionStarted = { sessionId: string; directory: string | null; linked?: boolean };

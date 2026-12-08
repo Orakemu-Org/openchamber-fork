@@ -58,6 +58,7 @@ export const serviceHostCallSchema = z.discriminatedUnion('method', [
         kind: z.enum(['change', 'issue']),
         identifier: z.string().trim().min(1).max(64).optional(),
       }).strict().optional(),
+      skills: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
     }).strict().refine((input) => !(input.projectId && input.directory), { message: 'Give projectId or directory, not both' }),
   }).strict(),
   z.object({ method: z.literal('sessions.send'), input: z.object({ sessionId, prompt }).strict() }).strict(),
