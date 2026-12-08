@@ -137,6 +137,6 @@ New app: $APP
 
 Install it from Terminal (fork/README.md, "Installing and rolling back"):
   fork/install.sh --dry-run   # what it would do
-  fork/install.sh             # quits OpenChamber Inbox, keeps the old copy as "(previous)", installs, opens
+  fork/install.sh             # quits OpenChamber Inbox, installs, deletes the replaced app, opens
 Then run the smoke test in fork/README.md.
 EOF

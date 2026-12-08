@@ -18,8 +18,9 @@ rebase onto a new release touches as few upstream lines as possible.
 - `SidebarViewToggle.tsx`: the switch button, portalled into the sidebar top
   bar's list-controls slot.
 - `forkShortcuts.ts`, `useForkShortcuts.ts`: the five keys and their window
-  listener. `⌃⌥I` focuses the Inbox, `⌃⌥F` switches between Sessions and Inbox,
-  `⌃⌥N`, `⌃⌥S` and `⌃⌥E` run the Inbox's session actions.
+  listener. `⌘.` (`mod+.`) focuses the Inbox, `⌘⇧.` (`mod+shift+.`) runs Next
+  needs me, `⌃⌥F` switches between Sessions and Inbox, `⌃⌥S` and `⌃⌥E` snooze and
+  settle the open session's card.
 - `forkFocus.ts`: opening the sidebar, switching the view, and giving the
   keyboard back to the chat's message box.
 - `inboxFrameChannel.ts`: the private message the Inbox frame sends to give the
@@ -38,6 +39,14 @@ Upstream hooks:
   question counts as `needsAnswer` (cached per record with the other record
   facts). Its test is `leadQuestionNeedsAnswer.test.ts` here, so upstream tests
   stay untouched.
+- Stopping a run (`abort_run`): `lib/shortcuts/config.ts` binds it to
+  `ctrl+alt+x` instead of `escape`; `hooks/useComposerAbortEscape.ts` stops on
+  one press of that key from anywhere in the window (pinned columns and Mini
+  Chat included) instead of a double Escape in the composer;
+  `hooks/useKeyboardShortcuts.ts` drops the registry handler that a press would
+  otherwise also reach; `ComposerActionButtons.tsx` names one key in the Stop
+  tooltip; `HelpDialog.tsx` describes it with the existing "Stop generating"
+  string, since the old text said "double press" in every language.
 
 The fork's Electron edits (app name, bundle id, updates off), its update
 routine, the smoke test and how to install and roll back are in
@@ -67,8 +76,14 @@ routine, the smoke test and how to install and roll back are in
 - The view falls back to sessions when the Inbox extension is missing, paused,
   unapproved or has no panel entry, or on mobile. The stored choice is kept, so
   enabling the extension again brings the Inbox back.
-- The keys match `event.code` with exactly Control and Option held, so the
-  character macOS Option produces does not matter. They do nothing while the
+- The keys match through the host's `eventMatchesShortcut`: the Control-Option
+  ones by physical key with exactly Control and Option held, so the character
+  macOS Option produces does not matter; `mod+.` and `mod+shift+.` with Command
+  in the desktop app on macOS and Control elsewhere, as every host `mod` binding,
+  and Shift exactly as written. The host compares characters and Shift turns
+  "." into ">", so the fork hands it the Period key by its code. The desktop
+  app's Help menu no longer claims `Cmd+.` (`packages/electron/main.mjs`), or the
+  key would never reach the page. They do nothing while the
   shortcut registry is suspended (Settings recorder, menus that suspend it, the
   selection toolbar), while a portalled menu, dialog or listbox or a modal
   dialog is shown, during IME composition, on key repeat, or when the event was
@@ -76,11 +91,15 @@ routine, the smoke test and how to install and roll back are in
   count: the chat's pending-question card is one, and it shows exactly when
   Next needs me is wanted.
   `forkShortcuts.test.ts` fails when an upstream default binding takes one of
-  the combinations, alone or as a sequence leader.
+  the combinations, alone or as a sequence leader, when anything but
+  `abort_run` binds `ctrl+alt+x`, and when anything binds Escape.
+- Escape never stops a run. It still closes menus, dialogs and popovers and
+  hands the keyboard back from the Inbox; stopping is `ctrl+alt+x` or the Stop
+  button.
 - No app key, these included, fires while an extension frame has focus: keys go
-  to the frame's document. The Inbox handles `⌃⌥I` and `⌃⌥F` itself and posts
+  to the frame's document. The Inbox handles `⌘.`, `⌘⇧.` (as its own `n`) and `⌃⌥F` itself and posts
   `{ channel: 'openchamber-inbox-fork', v: 1, action }` to the parent, with
-  `return-focus` for `⌃⌥I` and for `Esc` with nothing left to close, and
+  `return-focus` for `⌘.` and for `Esc` with nothing left to close, and
   `switch-view` for `⌃⌥F`. The fork accepts the message only while the Inbox
   extension is available, only from an Inbox frame (the sidebar pane's frame,
   or a frame the host titled with the Inbox guest's name, which is how the right
@@ -138,6 +157,15 @@ message must have the exact shape. The rail's frame carries no guest id (its
 URL holds an opaque grant), so it is recognized by the `title` the host gives
 it, the guest's name. Another extension named "Inbox" could pass that check;
 the two actions only move focus and switch the view, so that costs nothing.
+
+### Why stopping a run moved to Control-Option-X and not Escape
+
+Upstream stops the running agent on a double Escape in the composer. Escape is
+also the key that closes every menu and popover and hands the keyboard back from
+the Inbox, so a second press meant for one of those stopped the agent. A chord
+that nothing else uses removes the accident; `mod+.` was kept for the Inbox, and
+the Stop button still stops with a click. One press stops: the chord is hard to
+hit by mistake, so the confirming second press is no longer needed.
 
 ### Why the peek guard reports the exit itself
 
