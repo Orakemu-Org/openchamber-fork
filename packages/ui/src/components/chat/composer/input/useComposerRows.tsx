@@ -34,6 +34,7 @@ import { useWorktreeBootstrapPending } from '@/hooks/useWorktreeBootstrapPending
 import { useShownAfter } from '@/hooks/useShownAfter';
 import { SessionGoalRow } from '@/components/chat/SessionGoalRow';
 import { MemoMobileModelButton, MemoMobileEffortButton, MemoMobileAgentButton } from './memoComposerControls';
+import { ForkPhoneHomeButton } from '@/fork/ForkPhoneHomeButton';
 
 const CREATING_SESSION_LINE_DELAY_MS = 300;
 
@@ -218,6 +219,7 @@ export function useComposerRows({
             ) : (
                 <>
                     <div className="flex min-w-0 items-center gap-0.5">
+                        <ForkPhoneHomeButton />
                         <MemoMobileModelButton onOpenModel={() => handleOpenMobilePanel('model')} className="min-w-0 px-0" />
                         <MemoMobileEffortButton onCycleThinking={handleCycleThinking} onOpenThinking={handleOpenThinkingPanel} />
                     </div>

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { listWorktreeNames } from './inboxNames';
-import { INBOX_FRAME_CHANNEL, inboxFrameHello, inboxFrameMessageSchema, inboxFrameRequestSchema, isInboxFrame } from './inboxFrameChannel';
+import { INBOX_FRAME_CHANNEL, frameDeviceOffers, inboxFrameHello, inboxFrameMessageSchema, inboxFrameRequestSchema, isInboxFrame } from './inboxFrameChannel';
 
 type PostedMessage = Record<string, string | number | boolean> | string | null;
 
@@ -77,8 +77,17 @@ describe('Inbox frame channel, version 2', () => {
   });
 
   test('hello names the version and every action', () => {
-    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage'], pending: [], homeKey: 'mod+h' });
-    expect(inboxFrameHello(['new-thread']).pending).toEqual(['new-thread']);
+    expect(inboxFrameHello('desktop')).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage'], pending: [], homeKey: 'mod+h' });
+    expect(inboxFrameHello('desktop', ['new-thread']).pending).toEqual(['new-thread']);
+  });
+
+  test('a phone frame is offered no key-only action and no home key, and is refused the actions', () => {
+    expect(inboxFrameHello('phone')).toEqual({ version: 2, actions: ['hello', 'list-skills', 'open-draft', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage'], pending: [], homeKey: null });
+    for (const action of ['return-focus', 'switch-view', 'new-thread'] as const) {
+      expect(frameDeviceOffers('phone', action)).toBe(false);
+      expect(frameDeviceOffers('desktop', action)).toBe(true);
+    }
+    expect(frameDeviceOffers('phone', 'rename')).toBe(true);
   });
 });
 

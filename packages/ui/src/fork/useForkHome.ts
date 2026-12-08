@@ -53,13 +53,15 @@ const useHomeFrameFocus = (enabled: boolean) => {
   }, [enabled, request]);
 };
 
+const launchedFor = new Set<string>();
+
 export const useForkHome = (available: boolean, keysOwnedElsewhere: () => boolean) => {
   useHomeFrameFocus(available);
 
-  const launchedRef = React.useRef(false);
   React.useEffect(() => {
-    if (!available || launchedRef.current) return;
-    launchedRef.current = true;
+    const runtime = getRuntimeKey();
+    if (!available || launchedFor.has(runtime)) return;
+    launchedFor.add(runtime);
     if (!useForkHomeStore.getState().settings.openAtLaunch) {
       restoreSidebarAfterHome();
       return;

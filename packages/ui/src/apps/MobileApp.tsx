@@ -118,7 +118,7 @@ import {
 import { ReceivedPagePanel } from '@/components/chat/sharePages/received/ReceivedPagePanel';
 import { focusChatInput } from '@/components/chat/composer/editor/dom';
 import { isSharedPagesSurfaceShown } from '@/components/chat/sharePages/sharedPagesShown';
-import { LazyPluginPane } from '@/components/layout/LazyPluginPane';
+import { LazyForkPhoneGuestPane } from '@/fork/LazyForkPhoneGuestPane';
 
 const MOBILE_SETTINGS_PAGES = [
   'general',
@@ -683,7 +683,7 @@ const MobileShell: React.FC<{ onActiveConnectionDeleted: () => void }> = ({ onAc
           >
             <ErrorBoundary>
               <React.Suspense fallback={null}>
-                <LazyPluginPane key={guestPage.id} mode={pluginModeFromId(guestPage.id)} surface="page" />
+                <LazyForkPhoneGuestPane key={guestPage.id} mode={pluginModeFromId(guestPage.id)} surface="page" />
               </React.Suspense>
             </ErrorBoundary>
           </MobileFullscreenSurface>

@@ -19,6 +19,14 @@ export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
 
 const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage'] as const;
 
+type InboxFrameAction = (typeof INBOX_FRAME_ACTIONS)[number];
+
+const KEY_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['return-focus', 'switch-view', 'new-thread']);
+
+type InboxFrameDevice = 'desktop' | 'phone';
+
+export const frameDeviceOffers = (device: InboxFrameDevice, action: InboxFrameAction) => device === 'desktop' || !KEY_ONLY_ACTIONS.has(action);
+
 export const inboxFrameMessageSchema = z.strictObject({
   channel: z.literal(INBOX_FRAME_CHANNEL),
   v: z.literal(1),
@@ -70,7 +78,10 @@ type InboxFrameResult =
   | { settings: HomeSettings }
   | { skills: ListedSkill[]; mentions: string[] };
 
-export const inboxFrameHello = (pending: string[] = []) => ({ version: 2 as const, actions: [...INBOX_FRAME_ACTIONS], pending, homeKey: 'mod+h' as const });
+export const inboxFrameHello = (device: InboxFrameDevice, pending: string[] = []) => {
+  const actions = INBOX_FRAME_ACTIONS.filter((action) => frameDeviceOffers(device, action));
+  return { version: 2 as const, actions, pending, homeKey: device === 'desktop' ? 'mod+h' as const : null };
+};
 
 export const isInboxFrame = (frame: { inPane: boolean; title: string }, inboxName: string | undefined) =>
   frame.inPane || (inboxName !== undefined && frame.title === inboxName);
@@ -91,26 +102,29 @@ const projectNamed = (projectId: string) => {
   return project;
 };
 
-const openDraft = async (projectId: string, worktree: boolean) => {
+const openDraft = async (projectId: string, worktree: boolean, device: InboxFrameDevice) => {
   const project = projectNamed(projectId);
   const sessions = useSessionUIStore.getState();
   if (!worktree) {
     sessions.openNewSessionDraft({ selectedProjectId: project.id, directoryOverride: project.path });
-    returnKeyboardToChat();
+    useUIStore.getState().closeMainSurfaces();
+    if (device === 'desktop') returnKeyboardToChat();
     return;
   }
   if (sessions.newSessionDraft.open && sessions.newSessionDraft.target === 'chat') sessions.closeNewSessionDraft();
   useProjectsStore.getState().setActiveProject(project.id);
   const created = await createWorktreeSession();
   if (!created) throw new ChannelError('FAILED', 'The worktree draft did not open.');
-  returnKeyboardToChat();
+  useUIStore.getState().closeMainSurfaces();
+  if (device === 'desktop') returnKeyboardToChat();
 };
 
-const answer = async (request: InboxFrameRequest): Promise<InboxFrameResult> => {
+const answer = async (request: InboxFrameRequest, device: InboxFrameDevice): Promise<InboxFrameResult> => {
+  if (!frameDeviceOffers(device, request.action)) throw new ChannelError('NOT_SUPPORTED', 'This device has no such action.');
   switch (request.action) {
     case 'hello': {
-      const pending = useForkSidebarViewStore.getState().takeFrameEvent(Date.now());
-      return inboxFrameHello(pending ? [pending.name] : []);
+      const pending = device === 'desktop' ? useForkSidebarViewStore.getState().takeFrameEvent(Date.now()) : null;
+      return inboxFrameHello(device, pending ? [pending.name] : []);
     }
     case 'new-thread':
       openSidebar();
@@ -118,10 +132,10 @@ const answer = async (request: InboxFrameRequest): Promise<InboxFrameResult> => 
       useForkSidebarViewStore.getState().sendFrameEvent('new-thread');
       return { done: true };
     case 'open-draft':
-      await openDraft(request.payload.projectId, request.payload.worktree);
+      await openDraft(request.payload.projectId, request.payload.worktree, device);
       return { done: true };
     case 'go-home':
-      if (toggleHome() === 'return') returnKeyboardToChat();
+      if (toggleHome() === 'return' && device === 'desktop') returnKeyboardToChat();
       return { done: true };
     case 'worktree-names':
       return worktreeNames();
@@ -155,11 +169,11 @@ const answer = async (request: InboxFrameRequest): Promise<InboxFrameResult> => 
   }
 };
 
-const answerFrame = async (frame: HTMLIFrameElement, request: InboxFrameRequest) => {
+const answerFrame = async (frame: HTMLIFrameElement, request: InboxFrameRequest, device: InboxFrameDevice) => {
   const target = frame.contentWindow;
   if (!target) return;
   try {
-    const result = await answer(request);
+    const result = await answer(request, device);
     target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, replyTo: request.id, ok: true, result }, '*');
   } catch (error) {
     const known = error instanceof ChannelError || error instanceof NameError ? error : new ChannelError('FAILED', 'The request failed.');
@@ -167,7 +181,7 @@ const answerFrame = async (frame: HTMLIFrameElement, request: InboxFrameRequest)
   }
 };
 
-export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<HTMLElement | null>) => {
+export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<HTMLElement | null>, device: InboxFrameDevice) => {
   React.useEffect(() => {
     if (!enabled) return;
     const handleMessage = (event: MessageEvent) => {
@@ -177,22 +191,23 @@ export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<
       if (!frame || !isInboxFrame({ inPane: Boolean(paneRef.current?.contains(frame)), title: frame.title }, inboxName)) return;
       const legacy = inboxFrameMessageSchema.safeParse(event.data);
       if (legacy.success) {
+        if (device !== 'desktop') return;
         if (legacy.data.action === 'return-focus') returnKeyboardToChat();
         else toggleSidebarView();
         return;
       }
       const parsed = inboxFrameRequestSchema.safeParse(event.data);
-      if (parsed.success) void answerFrame(frame, parsed.data);
+      if (parsed.success) void answerFrame(frame, parsed.data, device);
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [enabled, paneRef]);
+  }, [enabled, paneRef, device]);
 
   const frameEvent = useForkSidebarViewStore((state) => state.frameEvent);
   React.useEffect(() => {
-    if (!enabled || !frameEvent || frameEvent.at === 0) return;
+    if (!enabled || device !== 'desktop' || !frameEvent || frameEvent.at === 0) return;
     const target = paneRef.current?.querySelector('iframe')?.contentWindow;
     if (!target) return;
     target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, event: frameEvent.name, payload: { seq: frameEvent.seq } }, '*');
-  }, [enabled, paneRef, frameEvent]);
+  }, [enabled, paneRef, frameEvent, device]);
 };

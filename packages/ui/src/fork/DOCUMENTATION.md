@@ -107,9 +107,29 @@ Upstream hooks:
   tooltip; `HelpDialog.tsx` describes it with the existing "Stop generating"
   string, since the old text said "double press" in every language.
 
+- The phone (the mobile shell, `apps/MobileApp.tsx`, in the iOS and Android app
+  and in hosted mobile web):
+  - `phoneInbox.ts`: whether the Inbox can show on the phone (on, approved, and
+    opted into the phone for both its page and its panel) and the drawer's
+    chosen view, persisted under `fork-phone-sidebar-view`, `inbox` by default.
+  - `useForkPhoneShell.ts`, mounted by the drawer body (one drawer is mounted at
+    all times while connected): home at launch through `useForkHome`, home again
+    when the app comes back to the foreground with nothing open, and the frame
+    channel for phone frames.
+  - `ForkPhoneSidebar.tsx`: the Inbox/Sessions switch in the drawer header and
+    the drawer body that holds the Inbox panel beside the native list.
+  - `ForkPhoneHomeButton.tsx`: the Home button at the start of the composer's
+    bottom row (`useComposerRows.tsx`).
+  - `ForkPhoneGuestPane.tsx`: the guest page's pane in `MobileApp`; for the
+    Inbox page it adds the bar that goes back to the thread home was opened
+    from.
+  - `appLinks.ts`: the iPhone app's own link scheme, `openchamber-inbox`, which
+    `parseDeepLink` reads like `openchamber://`. `fork/ios-device.sh` reads the
+    scheme from this file.
+
 The fork's Electron edits (app name, bundle id, updates off), its update
-routine, the smoke test and how to install and roll back are in
-`fork/README.md` at the repository root.
+routine, the smoke test, how to install and roll back, and how to build the
+iPhone app are in `fork/README.md` at the repository root.
 
 ## Invariants
 
@@ -213,7 +233,47 @@ routine, the smoke test and how to install and roll back are in
   handed to the next `hello`, because switching the sidebar from Sessions
   mounts a new frame that cannot hear the push.
 
+- On the phone the frame channel answers for frames titled with the Inbox's
+  name and offers no action only a keyboard sends (`return-focus`,
+  `switch-view`, `new-thread`); it refuses them with `NOT_SUPPORTED` and says
+  `homeKey: null`. Pushed events go to the desktop sidebar only.
+- `open-draft` closes full-screen pages after the draft opens, so a blank
+  thread started from home shows at once on the phone; the desktop's
+  `MainLayout` already did the same on a new draft.
+- The phone drawer's native list stays mounted, inert and transparent under the
+  Inbox view, like the desktop's. The drawer closes when a thread or a draft
+  opens and when home opens. The Inbox panel frame is created on the first open
+  of the Inbox view, not at app start.
+- Opening the drawer from a thread is the upstream leading-edge swipe
+  (`useEdgeSwipe` on the chat); the fork adds no gesture.
+- Home at launch runs once per connection (`getRuntimeKey`) and page load: a
+  remount of the component that holds it, such as the drawer when a tablet
+  changes layout, does not open home again; connecting to another server does.
+
 ## Decisions
+
+### Why the phone's way back from home is a bar under the frame and not a floating button
+
+A floating button over the page covered the rows of the Inbox's own bottom
+sheets, which are drawn inside the frame where the app cannot see them. A bar
+below the frame takes 52 px only while there is a thread to go back to, and
+nothing in the frame can sit under it. It names the thread, so it reads as
+where it goes.
+
+### Why the phone's hooks sit in the drawer and the guest pane, not in `MobileShell`
+
+`MobileApp.tsx` is over the repository's size limit, and the check refuses any
+growth there. The drawer is mounted for as long as the shell is, and the guest
+page already loads its pane lazily through one line, so pointing that line at a
+fork wrapper and mounting the shell hook in the drawer body leave the file's
+length as it was.
+
+### Why the phone has its own sidebar view store
+
+The desktop's `fork-sidebar-view` starts on Sessions and is switched by keys;
+the phone starts on the Inbox and has no keys. One shared value would make one
+device's choice the other's default in hosted web, where both share the
+browser's storage.
 
 ### Why a window listener and not entries in the shortcut schema
 
