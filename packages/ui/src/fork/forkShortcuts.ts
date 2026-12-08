@@ -1,6 +1,6 @@
 import { eventMatchesShortcut } from '@/lib/shortcuts';
 
-export type ForkShortcutCommand = 'toggle-view' | 'focus-inbox' | 'next-needs-me' | 'snooze-card' | 'settle-card' | 'new-thread';
+export type ForkShortcutCommand = 'toggle-view' | 'focus-inbox' | 'next-needs-me' | 'snooze-card' | 'settle-card' | 'new-thread' | 'go-home';
 
 type ForkShortcut = {
   command: ForkShortcutCommand;
@@ -13,6 +13,7 @@ export const FORK_SHORTCUTS: readonly ForkShortcut[] = [
   { command: 'next-needs-me', combo: 'mod+shift+.' },
   { command: 'snooze-card', combo: 'ctrl+alt+s' },
   { command: 'settle-card', combo: 'ctrl+alt+e' },
+  { command: 'go-home', combo: 'ctrl+alt+h' },
 ];
 
 export const TAKEN_OVER_SHORTCUTS: readonly (ForkShortcut & { upstreamAction: string })[] = [

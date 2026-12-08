@@ -10,7 +10,8 @@ import { useUIStore } from '@/stores/useUIStore';
 import { INBOX_PANEL_MODE, useInboxSidebarAvailability } from './inboxGuest';
 import { SidebarViewToggle } from './SidebarViewToggle';
 import { useForkSidebarViewStore } from './sidebarView';
-import { useForkShortcuts } from './useForkShortcuts';
+import { useForkHome } from './useForkHome';
+import { keysOwnedElsewhere, useForkShortcuts } from './useForkShortcuts';
 import { useInboxFrameFocus } from './useInboxFrameFocus';
 import { useInboxFrameChannel } from './inboxFrameChannel';
 import { useInboxPeekGuard } from './useInboxPeekGuard';
@@ -34,6 +35,7 @@ export const ForkSidebarBody: React.FC<ForkSidebarBodyProps> = ({ isSidebarOpen,
   const paneRef = React.useRef<HTMLDivElement | null>(null);
 
   useForkShortcuts(availability === 'available');
+  useForkHome(availability === 'available', keysOwnedElsewhere);
   useInboxPeekGuard(view === 'inbox', peek, paneRef);
   useInboxFrameFocus(view === 'inbox' && isVisible, paneRef);
   useSessionSearchSwitch(view === 'inbox');

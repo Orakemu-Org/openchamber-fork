@@ -31,6 +31,13 @@ rebase onto a new release touches as few upstream lines as possible.
   and the `$name` mentions in a text), `open-draft` (the app's own draft for a
   project, in its folder or a new worktree) and `new-thread`; and one event the
   fork pushes, `new-thread`.
+- `home.ts`, `useForkHome.ts`: home, the Inbox's full-screen page as the app's
+  start screen. Going home opens the Inbox page, hides the left sidebar (the
+  persisted `hiddenByHome` flag says the fork hid it) and focuses the page
+  frame, again after it loads. Its two settings, "open home at launch" and
+  "Escape goes home" (both on), are stored here in `localStorage` under
+  `fork-home` and read and written by the Inbox over the channel
+  (`home-settings`).
 - `guestSkills.ts`: which `$name` mentions in an extension's first message are
   skills, with the composer's own functions.
 - `TAKEN_OVER_SHORTCUTS` in `forkShortcuts.ts`: upstream chords the fork takes
@@ -50,6 +57,9 @@ Upstream hooks:
   question counts as `needsAnswer` (cached per record with the other record
   facts). Its test is `leadQuestionNeedsAnswer.test.ts` here, so upstream tests
   stay untouched.
+- `components/layout/MainLayout.tsx`: a newly opened draft closes full-screen
+  pages unless `autoDraftUnderHomeFork()` says it is the automatic draft under
+  home (one changed line, one import).
 - `lib/guests/start-session.ts`: `sendGuestFirstMessage` passes
   `guestMessageSkills(text, directory)` as `skills`, so `$name` mentions in an
   extension's first message attach as the composer attaches them.
@@ -138,6 +148,26 @@ routine, the smoke test and how to install and roll back are in
   filtering included). A name OpenCode cannot resolve becomes the composer's
   hidden instruction sentence, also on "Skill not found". Text without `$` (or
   its full-width forms) sends exactly as before.
+- Home opens at launch (setting on) once the Inbox is available and the
+  last-session restore has settled: a session is open, or none was remembered,
+  or the loaded session list no longer has it, so the restore cannot close home
+  afterwards. It also opens when no session is left open (the current session
+  goes away in an update that opens no draft of the owner's; the automatic
+  draft comes later; with home already open it stays), and on `ctrl+alt+h`
+  from anywhere, the Inbox frames included. It
+  closes as every full-screen page does: a session or a draft the owner opens,
+  or another page. When it closes, the sidebar comes back if `hiddenByHome` is
+  set; opening the sidebar by hand while on home clears the flag. With "open
+  home at launch" off, a flag left from the last run brings the sidebar back at
+  start.
+- Escape goes home only with its setting on, when at keydown (a window capture
+  listener, before any handler) home and every other full-screen page,
+  Settings, the image preview, the palette, Help and any popup that owns the
+  keys are closed, and the key came from no terminal, no code editor and no
+  field holding text (the empty composer counts). It then acts in the bubble
+  phase only if no handler called `preventDefault`. Repeats, IME composition
+  and modified Escapes never count. On home Escape changes nothing: keys there
+  go to the page frame, which keeps its Escape.
 - `mod+shift+n` is taken in a window capture listener before upstream's
   bubble-phase handler sees it, only while the Inbox is available and no
   portalled or modal popup owns the keys. It opens the sidebar on the Inbox,
@@ -233,3 +263,21 @@ window runs before upstream's handler and stops the event there, and
 cannot silently stop working. The desktop File menu's accelerator for the same
 chord is removed in `main.mjs`, since a menu accelerator never reaches the
 page.
+
+### Why the automatic draft is told apart by the navigation revision
+
+With no session open, upstream opens a draft by itself (`useAutoOpenDraft`),
+and any newly opened draft closes full-screen pages, so home closed right after
+it opened. The draft state does not record who opened it, but
+`getAdmissionNavigationRevision()` changes on every navigation the owner makes
+and never for the automatic draft. Home remembers the revision when it opens;
+the same revision means the draft is the automatic one. Suppressing the
+automatic draft while home shows was rejected: the chat would stay empty after
+leaving home without a session.
+
+### Why `ctrl+alt+h` is taken in the capture phase
+
+The other fork keys listen in the bubble phase and skip handled events. In the
+message box CodeMirror's macOS keymap cancels `Ctrl-H` (delete backward) with
+Option held too, so home never opened from the chat. The capture listener that
+takes over `mod+shift+n` takes `ctrl+alt+h` as well, before the editor sees it.

@@ -7,13 +7,14 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 
 import { openSidebar, returnKeyboardToChat, toggleSidebarView } from './forkFocus';
+import { goHome, homeSettingsPatchSchema, useForkHomeStore, type HomeSettings } from './home';
 import { useForkSidebarViewStore } from './sidebarView';
 import { availableSkillsFor, skillMentionsIn } from './guestSkills';
 import { INBOX_GUEST_ID } from './inboxGuest';
 
 export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
 
-const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread'] as const;
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings'] as const;
 
 export const inboxFrameMessageSchema = z.strictObject({
   channel: z.literal(INBOX_FRAME_CHANNEL),
@@ -28,6 +29,8 @@ export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...envelope, action: z.literal('return-focus') }),
   z.strictObject({ ...envelope, action: z.literal('switch-view') }),
   z.strictObject({ ...envelope, action: z.literal('new-thread') }),
+  z.strictObject({ ...envelope, action: z.literal('go-home') }),
+  z.strictObject({ ...envelope, action: z.literal('home-settings'), payload: z.strictObject({ set: homeSettingsPatchSchema.optional() }) }),
   z.strictObject({
     ...envelope,
     action: z.literal('open-draft'),
@@ -51,6 +54,7 @@ type ListedSkill = { name: string; description: string; scope: 'project' | 'user
 type InboxFrameResult =
   | { version: 2; actions: readonly string[]; pending: string[] }
   | { done: true }
+  | { settings: HomeSettings }
   | { skills: ListedSkill[]; mentions: string[] };
 
 export const inboxFrameHello = (pending: string[] = []) => ({ version: 2 as const, actions: [...INBOX_FRAME_ACTIONS], pending });
@@ -103,6 +107,11 @@ const answer = async (request: InboxFrameRequest): Promise<InboxFrameResult> => 
     case 'open-draft':
       await openDraft(request.payload.projectId, request.payload.worktree);
       return { done: true };
+    case 'go-home':
+      goHome();
+      return { done: true };
+    case 'home-settings':
+      return { settings: request.payload.set ? useForkHomeStore.getState().setSettings(request.payload.set) : useForkHomeStore.getState().settings };
     case 'return-focus':
       returnKeyboardToChat();
       return { done: true };

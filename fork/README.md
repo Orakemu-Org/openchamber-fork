@@ -26,7 +26,7 @@ Upstream files edited (these are where a rebase can conflict):
 
 | File | Edit |
 | --- | --- |
-| `packages/ui/src/components/layout/MainLayout.tsx` | 2 lines: import and mount `ForkSidebarBody` instead of `SessionSidebar` in `LeftSidebar` |
+| `packages/ui/src/components/layout/MainLayout.tsx` | 2 lines: import and mount `ForkSidebarBody` instead of `SessionSidebar` in `LeftSidebar`; 2 more: the automatic draft under home does not close it (`autoDraftUnderHomeFork`) |
 | `packages/ui/src/components/session/sidebar/sections/workFacts.ts` | a lead's open digest question counts as "needs an answer" |
 | `packages/electron/package.json` | `build.productName` "OpenChamber Inbox", `build.appId` `dev.openchamber.desktop.inbox` |
 | `packages/electron/auto-update.mjs` | `isAutoUpdateSupported` is always false; the update dialog's download refuses |
@@ -73,6 +73,7 @@ conflict, so the smoke test below checks each of them:
 | `inboxFrameChannel.ts` | `PluginPane` titling its `iframe` with the guest's name (the rail's Inbox frame); the frame's `contentWindow` being the sender of the Inbox's `postMessage`; `zod` in `packages/ui`; for `open-draft`: `openNewSessionDraft`, `closeNewSessionDraft`, `setActiveProject` and `createWorktreeSession` |
 | `guestSkills.ts` | `collectInlineSkillMentions`, `selectAvailableSkillsForDirectory`, `selectSkillsLoadedForDirectory`, `loadSkills`, `buildSkillMentionInstruction` and the `SkillMentions` shape `sendMessage` takes |
 | `prompt-skills.fork.ts` | `client.skill.list()`, `session.prompt` taking `skills: [{ id }]`, `session.synthetic`, and OpenCode's "Skill not found" message (the composer's fallback in `message-queue/skills.ts`) |
+| `home.ts`, `useForkHome.ts` | `setOpenGuestPage`, `isChatCoveredByPage`, `getAdmissionNavigationRevision` changing on the owner's navigation only, `useAutoOpenDraft` opening with `automatic: true`, `openGuestSession` calling `closeMainSurfaces`, `isImagePreviewOpen`, `isCommandPaletteOpen`, `isHelpDialogOpen`, the composer at `[data-chat-input="true"] .cm-content`, the terminal's `data-terminal-owner`, and `PluginPane` titling the page frame with the guest's name |
 | `forkShortcuts.ts` (`TAKEN_OVER_SHORTCUTS`) | upstream's `new_chat_worktree` defaulting to `mod+shift+n` and its handler listening on the window in the bubble phase (`forkShortcuts.test.ts` fails when the default moves) |
 | `useSessionSearchSwitch.ts` | the window event `openchamber:sidebar-session-search` sent by `mod+k l` |
 | `leadQuestionNeedsAnswer.test.ts` | `buildSidebarWorkFacts`, `getLeadDigest` and the lead metadata shape |
@@ -177,6 +178,12 @@ Smoke test after each update (the original spike criteria):
       worktree with the message box focused and nothing sent.
 - [ ] A first message naming a `$skill` (start-work prompt, or the flow's
       message field) reaches the session with the skill attached.
+- [ ] At launch the app opens on home (the Inbox board), the sidebar hidden and
+      the board taking the keys; `Enter` on a card opens it and brings the
+      sidebar back. ⌃⌥H goes home from the chat; on home Escape changes nothing.
+- [ ] Escape from the empty message box goes home; not with text in it, and
+      not with Settings, the palette or another page open. Both home settings
+      (the Inbox's Settings, "Home") take effect.
 - [ ] Pausing Inbox in Settings → Extensions falls back to Sessions; enabling it
       brings the Inbox back.
 - [ ] Light and dark themes both look right.
