@@ -306,7 +306,8 @@ team's builds stop working after seven days.
    ids (`<BUNDLE_PREFIX>.OpenChamberInbox` and `.OpenChamberWidget`,
    `.OpenChamberShare`, `.OpenChamberNotificationService` after it), the team,
    the App Group (`group.<BUNDLE_PREFIX>.OpenChamberInbox`), the link scheme,
-   the name under the icon ("OpenChamber Inbox"), the icon (an amber mark), and
+   the name under the icon ("OC Inbox": the home screen cuts "OpenChamber
+   Inbox" short), the icon (an amber mark), and
    takes the push entitlement out. The originals wait in `fork/.ios-device/`;
    `fork/ios-device.sh undo` puts them back and `status` says which is on.
    Never commit these changes.
