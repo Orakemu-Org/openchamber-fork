@@ -20,6 +20,9 @@ New files only (no upstream conflicts possible):
 - `packages/web/server/lib/openchamber-sessions/prompt-skills.fork.ts` and its
   test: `$skill` names on a programmatic first message become skill attachments,
   as the composer's are.
+- `packages/web/server/lib/notifications/apns-split.fork.ts`, its test and
+  `FORK.md`: pushes to the fork's iPhone app through your own APNs key, beside
+  the relay.
 - `fork/`: this file, `update.sh` and `install.sh`.
 
 Upstream files edited (these are where a rebase can conflict):
@@ -49,6 +52,9 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/apps/useNativePushRegistration.ts` | 3 lines: import, the push key and `readPushTopic` read together, `topic` added to the registration |
 | `packages/ui/src/lib/api/push.ts` | 1 line: `topic?: string` on `ApnsTokenPayload` |
 | `packages/ui/src/components/chat/composer/input/useComposerRows.tsx` | 1 import line, and `ForkPhoneHomeSlot` wrapping the agent button at the end of the phone's model row (same lines) |
+| `packages/web/server/runtime.ts` | 2 lines, none added: `createApnsSplitFork` imported on the `registerNotificationRoutes` import line (134), and `apnsRuntime` created through `createApnsSplitFork(createApnsRuntime, {…})` (635) |
+| `packages/web/server/lib/notifications/apns-runtime.ts` | 3 lines, none added: the optional dependency `directConfigFork` (79); with it the APNs config comes from it alone (372) and the relay is off (520) |
+| `packages/web/server/lib/notifications/routes.ts` | 2 lines: `topic?: JsonValue` on `addOrUpdateApnsToken` (38), and `POST /api/push/apns-token` passes `body.topic` (228) |
 
 Upstream tests that fail on purpose and are not run by `update.sh`:
 `packages/electron/scripts/canary-build-config.test.mjs` (expects the official
