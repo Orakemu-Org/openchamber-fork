@@ -56,7 +56,7 @@ const useHomeFrameFocus = (enabled: boolean) => {
 
 const launchedFor = new Set<string>();
 
-export const useForkHome = (available: boolean, keysOwnedElsewhere: () => boolean) => {
+export const useForkHome = (available: boolean, keysOwnedElsewhere: () => boolean, restoreClosesHome: boolean) => {
   useHomeFrameFocus(available);
   useRelayDocumentsPerConnection();
 
@@ -71,7 +71,7 @@ export const useForkHome = (available: boolean, keysOwnedElsewhere: () => boolea
     let pending = true;
     const unsubscribers: (() => void)[] = [];
     const goHomeOnceSettled = () => {
-      if (!pending || !lastSessionRestoreSettled()) return;
+      if (!pending || (restoreClosesHome && !lastSessionRestoreSettled())) return;
       pending = false;
       for (const unsubscribe of unsubscribers) unsubscribe();
       goHome();
@@ -81,7 +81,7 @@ export const useForkHome = (available: boolean, keysOwnedElsewhere: () => boolea
     return () => {
       for (const unsubscribe of unsubscribers) unsubscribe();
     };
-  }, [available]);
+  }, [available, restoreClosesHome]);
 
   React.useEffect(() => {
     if (!available) return;
