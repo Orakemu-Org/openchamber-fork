@@ -57,7 +57,7 @@ type InboxFrameResult =
   | { settings: HomeSettings }
   | { skills: ListedSkill[]; mentions: string[] };
 
-export const inboxFrameHello = (pending: string[] = []) => ({ version: 2 as const, actions: [...INBOX_FRAME_ACTIONS], pending });
+export const inboxFrameHello = (pending: string[] = []) => ({ version: 2 as const, actions: [...INBOX_FRAME_ACTIONS], pending, homeKey: 'mod+h' as const });
 
 export const isInboxFrame = (frame: { inPane: boolean; title: string }, inboxName: string | undefined) =>
   frame.inPane || (inboxName !== undefined && frame.title === inboxName);

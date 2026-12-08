@@ -65,7 +65,7 @@ describe('Inbox frame channel, version 2', () => {
   });
 
   test('hello names the version and every action', () => {
-    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings'], pending: [] });
+    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings'], pending: [], homeKey: 'mod+h' });
     expect(inboxFrameHello(['new-thread']).pending).toEqual(['new-thread']);
   });
 });

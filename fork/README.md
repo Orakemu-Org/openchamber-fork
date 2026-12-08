@@ -30,7 +30,7 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/components/session/sidebar/sections/workFacts.ts` | a lead's open digest question counts as "needs an answer" |
 | `packages/electron/package.json` | `build.productName` "OpenChamber Inbox", `build.appId` `dev.openchamber.desktop.inbox` |
 | `packages/electron/auto-update.mjs` | `isAutoUpdateSupported` is always false; the update dialog's download refuses |
-| `packages/electron/main.mjs` | the Help menu's "Keyboard shortcuts" item loses its `Cmd+.` / `Ctrl+.` accelerator, so `⌘.` reaches the page (the fork's Inbox key); File > New Worktree loses `Cmd+Shift+N` / `Ctrl+Shift+N`, which opens the Inbox's new-thread flow instead |
+| `packages/electron/main.mjs` | the Help menu's "Keyboard shortcuts" item loses its `Cmd+.` / `Ctrl+.` accelerator, so `⌘.` reaches the page (the fork's Inbox key); File > New Worktree loses `Cmd+Shift+N` / `Ctrl+Shift+N`, which opens the Inbox's new-thread flow instead; the macOS app menu's Hide loses `Cmd+H`, which goes home |
 | `packages/sdk/src/service-host.ts`, `packages/sdk/src/service-host-schemas.ts` | a service's `sessions.start` also takes `lead`, `worktree`, `branch`, `folder`, `link` and `skills` (at most 20 names), and its answer may carry `linked` |
 | `packages/web/server/lib/openchamber-control/contracts.ts`, `service.ts` | `session.create` carries `skills` to the sessions route (same lines, no new ones) |
 | `packages/web/server/lib/openchamber-sessions/routes.ts` | the first prompt of a created session goes through `sendPromptWithSkillsFork` with the request's `skills` (same line count) |
@@ -180,16 +180,20 @@ Smoke test after each update (the original spike criteria):
       message field) reaches the session with the skill attached.
 - [ ] At launch the app opens on home (the Inbox board), the sidebar hidden and
       the board taking the keys; `Enter` on a card opens it and brings the
-      sidebar back. ⌃⌥H goes home from the chat; on home Escape changes nothing.
+      sidebar back. ⌘H goes home from the chat; on home Escape changes nothing.
+- [ ] ⌘H never hides the app: from the chat, from the sidebar Inbox and on home
+      (where it changes nothing), the window stays; OpenChamber Inbox > Hide in
+      the menu bar shows no key and still hides it; ⌥⌘H still hides the others.
+      The Inbox panel's house button (tooltip "Home · ⌘H") goes home too.
 - [ ] Escape from the empty message box goes home; not with text in it, and
       not with Settings, the palette or another page open. Both home settings
       (the Inbox's Settings, "Home") take effect.
 - [ ] Home takes the keyboard on arrival, with no click: after each way in,
       `c` opens the new-thread flow on the board (not in the hidden sidebar) and
-      `j`/`k`/`h`/`l` move the board's cursor. The ways in: ⌃⌥H from the message
-      box; ⌃⌥H with the sidebar Inbox focused; Esc from the empty message box;
+      `j`/`k`/`h`/`l` move the board's cursor. The ways in: ⌘H from the message
+      box; ⌘H with the sidebar Inbox focused; Esc from the empty message box;
       Esc twice starting in the sidebar Inbox; app launch; archiving the last
-      open session; ⌃⌥H again after opening a card from the board. (Inbox 4.1
+      open session; ⌘H again after opening a card from the board. (Inbox 4.1
       does this from the extension; with an older Inbox the hidden sidebar
       frame keeps the keys.)
 - [ ] With the sidebar Inbox focused, closing the sidebar (⌘B) hands the keys
