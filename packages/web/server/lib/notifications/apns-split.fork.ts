@@ -9,6 +9,11 @@ import type { JsonValue } from './contracts.js';
 type ApnsRuntime = ReturnType<typeof createApnsRuntime>;
 type ApnsDependencies = Parameters<typeof createApnsRuntime>[0];
 type DirectConfig = NonNullable<Awaited<ReturnType<ApnsRuntime['resolveApnsConfig']>>>;
+type ApnsSplitRuntime = Omit<ApnsRuntime, 'addOrUpdateApnsToken'> & {
+  addOrUpdateApnsToken: (
+    uiSessionToken: string, deviceToken: string, userAgent?: string, platform?: string, environment?: string, pushKey?: JsonValue, topic?: JsonValue,
+  ) => Promise<void>;
+};
 
 const CONFIG_PATH_ENV = 'OPENCHAMBER_INBOX_APNS_CONFIG';
 const FORK_TOKENS_FILE = 'apns-tokens.fork.json';
@@ -26,7 +31,7 @@ const textField = (source: { [key: string]: JsonValue | undefined }, key: string
   return isString(value) && value.trim().length > 0 ? value.trim() : null;
 };
 
-export const createApnsSplitFork = (createRuntime: typeof createApnsRuntime, deps: ApnsDependencies) => {
+export const createApnsSplitFork = (createRuntime: typeof createApnsRuntime, deps: ApnsDependencies): ApnsSplitRuntime => {
   const { fsPromises } = deps;
   let reportedProblem: string | null = null;
 
