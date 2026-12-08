@@ -23,7 +23,7 @@ STATE=${FORK_IOS_STATE:-$ROOT/fork/.ios-device}
 ENV_FILE=${FORK_IOS_ENV:-$ROOT/fork/ios.local.env}
 SCHEME_SOURCE=$ROOT/packages/ui/src/fork/appLinks.ts
 ICON=App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
-APP_NAME_DEFAULT="OpenChamber Inbox"
+APP_NAME_DEFAULT="OC Inbox"
 
 fail() { printf 'Stopped: %s\n' "$*" >&2; exit 1; }
 
