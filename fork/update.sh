@@ -32,6 +32,15 @@ fail() { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
 seconds_since() { echo $(( $(date +%s) - $1 )); }
 
 command -v bun >/dev/null || fail "bun is not on PATH."
+# The iPhone identity (fork/ios-device.sh) is uncommitted on purpose: take it off for
+# the update and put it back at the end.
+IOS_IDENTITY=0
+if [ -f fork/.ios-device/applied ]; then
+  say "Taking the iPhone app's identity off for the update"
+  fork/ios-device.sh undo
+  IOS_IDENTITY=1
+  trap '[ $? -eq 0 ] || echo "The iPhone identity is off; after fixing the stop, run: fork/ios-device.sh apply" >&2' EXIT
+fi
 [ -z "$(git status --porcelain)" ] || fail "the working tree has uncommitted changes. Commit or remove them first."
 git rev-parse --verify --quiet "refs/heads/$BRANCH" >/dev/null || fail "there is no local branch '$BRANCH'."
 
@@ -129,6 +138,11 @@ echo "Build took $(seconds_since "$t") s."
 
 APP=$(find "$ROOT/packages/electron/dist" -maxdepth 2 -name 'OpenChamber Inbox.app' -type d | head -n 1)
 [ -n "$APP" ] || fail "the build finished but no 'OpenChamber Inbox.app' was found under packages/electron/dist."
+
+if [ "$IOS_IDENTITY" = 1 ]; then
+  say "Putting the iPhone app's identity back"
+  fork/ios-device.sh apply
+fi
 
 cat <<EOF
 

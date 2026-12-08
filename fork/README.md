@@ -3,7 +3,7 @@
 A personal fork of OpenChamber that shows the Inbox extension as a second view
 of the left sidebar, with five fixed keys, moves stopping an agent from Escape to
 ⌃⌥X, lets an extension's service start a lead with a worktree and a link, and
-installs as its own app,
+installs as its own app and as an iPhone app beside the official one,
 "OpenChamber Inbox". The branch `inbox` holds the fork's commits on top of an
 OpenChamber release tag; `upstream` is the official repository. Nothing here is
 ever pushed.
@@ -41,6 +41,10 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/hooks/useKeyboardShortcuts.ts` | 4 lines: the registry's `abort_run` handler goes, so one press stops once |
 | `packages/ui/src/components/chat/composer/ui/ComposerActionButtons.tsx` | 1 line: the Stop tooltip names the key once |
 | `packages/ui/src/components/ui/HelpDialog.tsx` | 1 line: the stop entry uses "Stop generating" (the old string said "double press" in every language) |
+| `packages/ui/src/apps/MobileApp.tsx` | 1 line, no line added (the file is over the size limit): the lazy `PluginPane` used only for guest pages loads `ForkPhoneGuestPane` instead |
+| `packages/ui/src/apps/MobileSessionsSheet.tsx` | 5 lines: import, `ForkPhoneSidebarSwitch` in the drawer header, `ForkPhoneSessionsOnly` around the header actions, `ForkPhoneSidebarBody` around the list part of the drawer (the file is at its 800-line limit now) |
+| `packages/ui/src/apps/deepLinks.ts` | 2 lines: links in the iPhone app's own scheme (`appLinks.ts`) read like `openchamber://` links |
+| `packages/ui/src/components/chat/composer/input/useComposerRows.tsx` | 2 lines: import and `ForkPhoneHomeButton` at the start of the phone's model row |
 
 Upstream tests that fail on purpose and are not run by `update.sh`:
 `packages/electron/scripts/canary-build-config.test.mjs` (expects the official
@@ -70,7 +74,7 @@ conflict, so the smoke test below checks each of them:
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
 | `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
 | `forkFocus.ts` | `focusChatInput` (the chat's message box), `useUIStore.setSidebarOpen` |
-| `inboxFrameChannel.ts` | `PluginPane` titling its `iframe` with the guest's name (the rail's Inbox frame); the frame's `contentWindow` being the sender of the Inbox's `postMessage`; `zod` in `packages/ui`; for `open-draft`: `openNewSessionDraft`, `closeNewSessionDraft`, `setActiveProject` and `createWorktreeSession` |
+| `inboxFrameChannel.ts` | `PluginPane` titling its `iframe` with the guest's name (the rail's Inbox frame, and on the phone both frames); the frame's `contentWindow` being the sender of the Inbox's `postMessage`; `zod` in `packages/ui`; for `open-draft`: `openNewSessionDraft`, `closeNewSessionDraft`, `setActiveProject`, `createWorktreeSession` and `closeMainSurfaces`; on the phone, `open-usage` reaching Settings › Usage through `connectMobileSettingsNavigation` |
 | `guestSkills.ts` | `collectInlineSkillMentions`, `selectAvailableSkillsForDirectory`, `selectSkillsLoadedForDirectory`, `loadSkills`, `buildSkillMentionInstruction` and the `SkillMentions` shape `sendMessage` takes |
 | `prompt-skills.fork.ts` | `client.skill.list()`, `session.prompt` taking `skills: [{ id }]`, `session.synthetic`, and OpenCode's "Skill not found" message (the composer's fallback in `message-queue/skills.ts`) |
 | `inboxNames.ts` | `useSessionUIStore` (`availableWorktreesByProject` with `WorktreeMetadata.title` and `.branch`, `updateSessionTitle`), `useGlobalSessionsStore.entityById`, `useSessionDisplayStore.worktreeNameByBranch`, `setGitWorktreeTitle(directory, title, 'user')`, `normalizePath` |
@@ -80,6 +84,12 @@ conflict, so the smoke test below checks each of them:
 | `forkShortcuts.ts` (`TAKEN_OVER_SHORTCUTS`) | upstream's `new_chat_worktree` defaulting to `mod+shift+n` and its handler listening on the window in the bubble phase (`forkShortcuts.test.ts` fails when the default moves) |
 | `useSessionSearchSwitch.ts` | the window event `openchamber:sidebar-session-search` sent by `mod+k l` |
 | `leadQuestionNeedsAnswer.test.ts` | `buildSidebarWorkFacts`, `getLeadDigest` and the lead metadata shape |
+| `phoneInbox.ts` | `isGuestActive`, `mayGuestShowOnPhone` for `page` and `panel` (the guest's `entryMobile` and `pageMobile`) |
+| `useForkPhoneShell.ts` | one `MobileSessionsSheet` being mounted at all times while connected (the phone's drawer, or the tablet's sidebar even when hidden), which mounts it through `ForkPhoneSidebarBody`; `document.visibilitychange` firing when the app returns to the foreground; `getRuntimeKey` naming the connection |
+| `ForkPhoneSidebar.tsx` | `MobileSessionsSheet`'s `surfaceContent` (search, empty state, list) being one block above the footer, the drawer's `close` callback, `GuestIcon` and `guestPackageIconSrc`, `PluginPane` with `INBOX_PANEL_MODE` |
+| `appLinks.ts` | `parseDeepLink` being the one reader of incoming app links |
+| `ForkPhoneHomeButton.tsx` | `useComposerRows` building `mobileModelAgentRow` as the phone composer's bottom row, the `home` icon |
+| `ForkPhoneGuestPane.tsx` | `MobileApp`'s lazy `PluginPane` being used only for the guest page, with `mode` and `surface="page"`; the surface's content box having a fixed height; the root class `oc-keyboard-open` while the native keyboard is up; `entityById` and `time.archived` on sessions; the `arrow-go-back` icon |
 
 ## Updating the fork
 
@@ -269,3 +279,92 @@ from the hard-coded app name "OpenChamber" (`entry.mjs` calls
 - **Login items**: if "keep the server running" or "open at login" is on in
   both apps, both register at login and their servers replace each other.
   Turn these on in one app only.
+
+## Building the iPhone app
+
+The fork's iPhone app is the upstream Capacitor app (`packages/mobile`) with the
+fork's phone screens: it opens on the Inbox home, the sessions drawer has an
+Inbox view, and a Home button sits in the thread's composer. It installs beside
+the official OpenChamber app and shares nothing with it: its own bundle ids,
+App Group, link scheme (`openchamber-inbox://`) and keychain items. Signing and
+installing happen in Xcode, on your account; nothing in this repository signs
+or talks to Apple.
+
+You need a Mac with Xcode, CocoaPods and bun, an iPhone with a cable, and a
+paid Apple Developer Program membership: the app and its widget and share
+extensions share an App Group, which free personal teams cannot use, and a free
+team's builds stop working after seven days.
+
+### First build
+
+1. **Sign in to Xcode**: Xcode > Settings > Accounts > + > Apple ID.
+2. **Fill in the identity**: `cp fork/ios.local.env.example fork/ios.local.env`,
+   then set `TEAM_ID` (shown next to your team in Xcode > Settings > Accounts)
+   and `BUNDLE_PREFIX` (a reverse-DNS prefix you own, such as `com.yourname`).
+   The file is git-ignored.
+3. **Apply it**: `fork/ios-device.sh apply`. It rewrites the iOS project's bundle
+   ids (`<BUNDLE_PREFIX>.OpenChamberInbox` and `.OpenChamberWidget`,
+   `.OpenChamberShare`, `.OpenChamberNotificationService` after it), the team,
+   the App Group (`group.<BUNDLE_PREFIX>.OpenChamberInbox`), the link scheme,
+   the name under the icon ("OpenChamber Inbox"), the icon (an amber mark), and
+   takes the push entitlement out. The originals wait in `fork/.ios-device/`;
+   `fork/ios-device.sh undo` puts them back and `status` says which is on.
+   Never commit these changes.
+4. **Build the web part**: `bun run mobile:sync`.
+5. **Open the project**: `open packages/mobile/ios/App/App.xcworkspace`. For
+   each of the four targets, Signing & Capabilities should show "Automatically
+   manage signing" with your team; Xcode creates the App IDs, the App Group and
+   the profiles on first build.
+6. **Register the phone**: plug it in, trust the Mac on the phone, turn on
+   Settings > Privacy & Security > Developer Mode (the phone restarts), then pick
+   it as the run destination in Xcode's toolbar. Xcode adds it to your account.
+7. **Build and run**: Product > Run (⌘R). If the phone says "Untrusted
+   Developer", trust your certificate in Settings > General > VPN & Device
+   Management.
+8. **Pair with the Mac**: in OpenChamber Inbox on the Mac, turn on remote access
+   with Tailscale in Serve mode (see below), then add the server on the phone by
+   scanning the pairing QR code from inside the app, by pasting the pairing
+   link, or with **Connect by address** and the `https://` address.
+
+### Reaching the Mac over Tailscale
+
+Use OpenChamber's own remote access with the Tailscale provider in **Serve**
+mode. The Mac stays reachable only inside your tailnet at
+`https://<machine>.<tailnet>.ts.net`, with a certificate the phone accepts, and
+OpenChamber knows the tunnel: requests that arrive through it count as remote
+and need the device token the phone gets when it pairs.
+
+A `tailscale serve` you start yourself also works for **Connect by address**,
+but OpenChamber cannot tell those requests from local ones, so every device on
+the tailnet gets in without a password. Set a UI password (`--ui-password` or
+`OPENCHAMBER_UI_PASSWORD`) if you go that way; the phone then asks for it once
+and keeps the token it is given.
+
+The app allows plain `http://` only to local-network addresses and inside its
+web view (`NSAllowsLocalNetworking`, `NSAllowsArbitraryLoadsInWebContent`), as
+upstream ships it; the Tailscale route is `https` and needs none of that.
+
+### After a fork update
+
+`fork/update.sh` takes the identity off before it rebases and puts it back at
+the end. Then run `bun run mobile:sync` and ⌘R in Xcode again. If the update
+stops halfway, run `fork/ios-device.sh apply` yourself once it is fixed. A
+build may update `packages/mobile/ios/App/Podfile.lock`; restore it with
+`git checkout -- packages/mobile/ios/App/Podfile.lock` before the next update.
+
+### What does not work, and why
+
+- **Push notifications.** The official relay delivers only to the official app,
+  and the fork's app has no push entitlement. Turning it on later needs your own
+  APNs key (a `.p8` from your developer account), the `aps-environment`
+  entitlement back in `App/App.entitlements`, and the Mac's server started with
+  `OPENCHAMBER_PUSH_RELAY_DISABLED=true` and `OPENCHAMBER_APNS_KEY_ID`,
+  `OPENCHAMBER_APNS_TEAM_ID`, `OPENCHAMBER_APNS_BUNDLE_ID` (the app's bundle id),
+  `OPENCHAMBER_APNS_ENVIRONMENT` (`development` for an Xcode build) and
+  `OPENCHAMBER_APNS_P8_PATH`. Until then the notification service extension is
+  built but never runs, and the app works without notifications.
+- **`openchamber://` links from outside the app**, such as a pairing QR code
+  scanned with the Camera app or a link tapped in Safari, open the official
+  app. Scan the code from inside the fork's app, or paste the link there.
+- **The official app's widgets, Control Center control and shortcuts** open the
+  official app; the fork's own ones use `openchamber-inbox://` and open it.

@@ -1,5 +1,6 @@
 
 import { isLinkIdentifier } from '@/lib/router/messageFocus';
+import { isForkAppLinkProtocol } from '@/fork/appLinks';
 
 const DEEP_LINK_SCHEME = 'openchamber';
 
@@ -39,7 +40,7 @@ export function parseDeepLink(raw: string | null | undefined): DeepLinkIntent | 
     return null;
   }
 
-  if (url.protocol !== `${DEEP_LINK_SCHEME}:`) {
+  if (url.protocol !== `${DEEP_LINK_SCHEME}:` && !isForkAppLinkProtocol(url.protocol)) {
     return null;
   }
 
