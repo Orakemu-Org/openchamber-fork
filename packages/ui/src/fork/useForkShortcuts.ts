@@ -9,11 +9,11 @@ import { useI18n } from '@/lib/i18n';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { shortcutRegistry } from '@/lib/shortcuts';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
 
 import { matchForkShortcut, type ForkShortcutCommand } from './forkShortcuts';
+import { openSidebar, toggleSidebarView } from './forkFocus';
 import { INBOX_GUEST_ID } from './inboxGuest';
 import { useForkSidebarViewStore } from './sidebarView';
 
@@ -38,11 +38,6 @@ type ShortcutContext = {
 };
 
 const INBOX_INACTIVE = 'The Inbox extension is not installed or not enabled.';
-
-const openSidebar = () => {
-  const ui = useUIStore.getState();
-  if (!ui.isSidebarOpen) ui.setSidebarOpen(true);
-};
 
 const runInboxSessionAction = (actionId: string, context: ShortcutContext) => {
   const entry = guestSessionActions(context.actions)
@@ -82,8 +77,7 @@ const runCommand = (command: ForkShortcutCommand, context: ShortcutContext) => {
         toast.info(INBOX_INACTIVE);
         return;
       }
-      viewStore.setView(viewStore.view === 'inbox' ? 'sessions' : 'inbox');
-      openSidebar();
+      toggleSidebarView();
       return;
     case 'focus-inbox':
       if (!context.inboxAvailable) {

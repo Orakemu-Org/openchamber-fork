@@ -18,7 +18,12 @@ rebase onto a new release touches as few upstream lines as possible.
 - `SidebarViewToggle.tsx`: the switch button, portalled into the sidebar top
   bar's list-controls slot.
 - `forkShortcuts.ts`, `useForkShortcuts.ts`: the five keys and their window
-  listener.
+  listener. `⌃⌥I` focuses the Inbox, `⌃⌥F` switches between Sessions and Inbox,
+  `⌃⌥N`, `⌃⌥S` and `⌃⌥E` run the Inbox's session actions.
+- `forkFocus.ts`: opening the sidebar, switching the view, and giving the
+  keyboard back to the chat's message box.
+- `inboxFrameChannel.ts`: the private message the Inbox frame sends to give the
+  keyboard back (`return-focus`) or switch the view (`switch-view`).
 - `useInboxFrameFocus.ts`, `useInboxPeekGuard.ts`: frame focus for the focus
   key, and hover peek over a frame.
 - `useSessionSearchSwitch.ts`: `mod+k l` (open session list) while the Inbox
@@ -73,8 +78,18 @@ routine, the smoke test and how to install and roll back are in
   `forkShortcuts.test.ts` fails when an upstream default binding takes one of
   the combinations, alone or as a sequence leader.
 - No app key, these included, fires while an extension frame has focus: keys go
-  to the frame's document. The frame gives focus back with
-  `window.parent.focus()`, which a sandboxed frame may call.
+  to the frame's document. The Inbox handles `⌃⌥I` and `⌃⌥F` itself and posts
+  `{ channel: 'openchamber-inbox-fork', v: 1, action }` to the parent, with
+  `return-focus` for `⌃⌥I` and for `Esc` with nothing left to close, and
+  `switch-view` for `⌃⌥F`. The fork accepts the message only while the Inbox
+  extension is available, only from an Inbox frame (the sidebar pane's frame,
+  or a frame the host titled with the Inbox guest's name, which is how the right
+  rail draws its panel), and only in exactly that shape
+  (`inboxFrameMessageSchema`, a strict object). Any other message is ignored. The official app ignores it too, and the frame still calls
+  `window.parent.focus()`, so there the window gets the keyboard back.
+- Giving the keyboard back to the chat always runs `window.focus()` and then
+  `focusChatInput()`. `⌃⌥F` from the chat or from the frame does it whenever the
+  result is Sessions.
 
 ## Decisions
 
@@ -103,6 +118,26 @@ loaded. The frame element then stays `document.activeElement`, but the loaded
 document does not get the keyboard: keys went to the host instead. Focusing it
 again on its `load` event (only while it is still the active element) hands the
 keyboard to the loaded document.
+
+### Why returning the keyboard focuses the message box and not only the window
+
+With only `window.parent.focus()` from the frame, the host window gets focus
+but `document.activeElement` stays the frame's `iframe`. The composer's input
+redirect (`createComposerInputRedirect`) counts an `iframe` as an editable
+element, so it leaves typed keys alone and they went nowhere until the owner
+clicked the chat. Focusing the message box with `focusChatInput()` moves the
+active element out of the frame, so typing reaches the chat at once.
+
+### Why a private message from the frame and not a host API
+
+The extension SDK has no call for "give the keyboard to the chat" or "switch
+the sidebar view", and adding one means editing `packages/sdk` and the host
+bridge, both upstream. A message the fork alone understands keeps the change in
+fork files. The sender must be the `contentWindow` of an Inbox frame and the
+message must have the exact shape. The rail's frame carries no guest id (its
+URL holds an opaque grant), so it is recognized by the `title` the host gives
+it, the guest's name. Another extension named "Inbox" could pass that check;
+the two actions only move focus and switch the view, so that costs nothing.
 
 ### Why the peek guard reports the exit itself
 
