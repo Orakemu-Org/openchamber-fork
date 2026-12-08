@@ -15,6 +15,7 @@ import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
 import { matchForkShortcut, matchTakenOverShortcut, type ForkShortcutCommand } from './forkShortcuts';
 import { openSidebar, returnKeyboardToChat, toggleSidebarView } from './forkFocus';
 import { toggleHome } from './home';
+import { createNumberKeys, mountedInboxFrame, postInboxEvent } from './inboxNumbers';
 import { INBOX_GUEST_ID } from './inboxGuest';
 import { useForkSidebarViewStore } from './sidebarView';
 
@@ -100,6 +101,24 @@ const runCommand = (command: ForkShortcutCommand, context: ShortcutContext) => {
       viewStore.requestFrameFocus();
       viewStore.sendFrameEvent('new-thread');
       return;
+    case 'mark-handled': {
+      if (!context.inboxAvailable) {
+        toast.info(INBOX_INACTIVE);
+        return;
+      }
+      const sessionId = useSessionUIStore.getState().currentSessionId;
+      if (!sessionId) {
+        toast.info('Open a session first.');
+        return;
+      }
+      const frame = mountedInboxFrame();
+      if (!frame) {
+        toast.info('Show the Inbox in the sidebar or on home to mark threads handled from the chat.');
+        return;
+      }
+      postInboxEvent(frame, 'mark-handled', { sessionId });
+      return;
+    }
     case 'next-needs-me':
     case 'snooze-card':
     case 'settle-card':
@@ -122,8 +141,18 @@ export const useForkShortcuts = (inboxAvailable: boolean) => {
       event.preventDefault();
       runCommand(command, contextRef.current);
     };
+    const numberKeys = createNumberKeys();
+    const handleNumberKeyUp = (event: KeyboardEvent) => numberKeys.keyup(event);
+    const handleBlur = () => numberKeys.release();
     const handleTakenOverKeyDown = (event: KeyboardEvent) => {
-      if (!contextRef.current.inboxAvailable || event.defaultPrevented || event.repeat || isIMECompositionEvent(event)) return;
+      if (!contextRef.current.inboxAvailable || event.defaultPrevented || isIMECompositionEvent(event)) return;
+      if (keysOwnedElsewhere()) numberKeys.release();
+      else if (numberKeys.keydown(event) === 'opened') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (event.repeat) return;
       const command = matchTakenOverShortcut(event) ?? (matchForkShortcut(event) === 'go-home' ? 'go-home' : null);
       if (!command || keysOwnedElsewhere()) return;
       event.preventDefault();
@@ -132,9 +161,14 @@ export const useForkShortcuts = (inboxAvailable: boolean) => {
     };
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keydown', handleTakenOverKeyDown, true);
+    window.addEventListener('keyup', handleNumberKeyUp, true);
+    window.addEventListener('blur', handleBlur);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keydown', handleTakenOverKeyDown, true);
+      window.removeEventListener('keyup', handleNumberKeyUp, true);
+      window.removeEventListener('blur', handleBlur);
+      numberKeys.release();
     };
   }, []);
 };

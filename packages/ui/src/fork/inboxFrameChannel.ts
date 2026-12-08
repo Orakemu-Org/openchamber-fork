@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { useGuestsStore } from '@/lib/guests/store';
 import { createWorktreeSession } from '@/lib/worktreeSessionCreator';
 import { useProjectsStore } from '@/stores/useProjectsStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 
 import { openSidebar, returnKeyboardToChat, toggleSidebarView } from './forkFocus';
@@ -11,11 +12,12 @@ import { homeSettingsPatchSchema, toggleHome, useForkHomeStore, type HomeSetting
 import { useForkSidebarViewStore } from './sidebarView';
 import { availableSkillsFor, skillMentionsIn } from './guestSkills';
 import { NameError, renameSession, renameWorktreeTask, worktreeNames } from './inboxNames';
+import { readUsage, type UsageReply } from './inboxUsage';
 import { INBOX_GUEST_ID } from './inboxGuest';
 
 export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
 
-const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names'] as const;
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage'] as const;
 
 export const inboxFrameMessageSchema = z.strictObject({
   channel: z.literal(INBOX_FRAME_CHANNEL),
@@ -34,6 +36,8 @@ export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...envelope, action: z.literal('new-thread') }),
   z.strictObject({ ...envelope, action: z.literal('go-home') }),
   z.strictObject({ ...envelope, action: z.literal('worktree-names') }),
+  z.strictObject({ ...envelope, action: z.literal('get-usage'), payload: z.strictObject({ refresh: z.boolean().optional() }).optional() }),
+  z.strictObject({ ...envelope, action: z.literal('open-usage') }),
   z.strictObject({ ...envelope, action: z.literal('rename'), payload: z.strictObject({ sessionId: z.string().min(1).max(256), title: renameTitle }) }),
   z.strictObject({ ...envelope, action: z.literal('rename-task'), payload: z.strictObject({ directory: z.string().min(1).max(4096), title: renameTitle }) }),
   z.strictObject({ ...envelope, action: z.literal('home-settings'), payload: z.strictObject({ set: homeSettingsPatchSchema.optional() }) }),
@@ -62,6 +66,7 @@ type InboxFrameResult =
   | { done: true }
   | { title: string }
   | ReturnType<typeof worktreeNames>
+  | UsageReply
   | { settings: HomeSettings }
   | { skills: ListedSkill[]; mentions: string[] };
 
@@ -120,6 +125,12 @@ const answer = async (request: InboxFrameRequest): Promise<InboxFrameResult> => 
       return { done: true };
     case 'worktree-names':
       return worktreeNames();
+    case 'get-usage':
+      return readUsage(request.payload?.refresh === true);
+    case 'open-usage':
+      useUIStore.getState().setSettingsPage('usage');
+      useUIStore.getState().setSettingsDialogOpen(true);
+      return { done: true };
     case 'rename':
       await renameSession(request.payload.sessionId, request.payload.title);
       return { title: request.payload.title };

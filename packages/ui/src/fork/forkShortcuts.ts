@@ -1,7 +1,7 @@
 import { eventMatchesShortcut } from '@/lib/shortcuts';
 import { isTerminalEventTarget } from '@/lib/terminalFocus';
 
-export type ForkShortcutCommand = 'toggle-view' | 'focus-inbox' | 'next-needs-me' | 'snooze-card' | 'settle-card' | 'new-thread' | 'go-home';
+export type ForkShortcutCommand = 'toggle-view' | 'focus-inbox' | 'next-needs-me' | 'snooze-card' | 'settle-card' | 'new-thread' | 'go-home' | 'mark-handled';
 
 type ForkShortcut = {
   command: ForkShortcutCommand;
@@ -15,6 +15,7 @@ export const FORK_SHORTCUTS: readonly ForkShortcut[] = [
   { command: 'snooze-card', combo: 'ctrl+alt+s' },
   { command: 'settle-card', combo: 'ctrl+alt+e' },
   { command: 'go-home', combo: 'mod+h' },
+  { command: 'mark-handled', combo: 'ctrl+alt+d' },
 ];
 
 export const TAKEN_OVER_SHORTCUTS: readonly (ForkShortcut & { upstreamAction: string })[] = [

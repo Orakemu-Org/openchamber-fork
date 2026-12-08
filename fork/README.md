@@ -75,6 +75,8 @@ conflict, so the smoke test below checks each of them:
 | `prompt-skills.fork.ts` | `client.skill.list()`, `session.prompt` taking `skills: [{ id }]`, `session.synthetic`, and OpenCode's "Skill not found" message (the composer's fallback in `message-queue/skills.ts`) |
 | `inboxNames.ts` | `useSessionUIStore` (`availableWorktreesByProject` with `WorktreeMetadata.title` and `.branch`, `updateSessionTitle`), `useGlobalSessionsStore.entityById`, `useSessionDisplayStore.worktreeNameByBranch`, `setGitWorktreeTitle(directory, title, 'user')`, `normalizePath` |
 | `home.ts`, `useForkHome.ts` | `setOpenGuestPage`, `isChatCoveredByPage`, `getAdmissionNavigationRevision` changing on the owner's navigation only, `useAutoOpenDraft` opening with `automatic: true`, `openGuestSession` calling `closeMainSurfaces`, `isImagePreviewOpen`, `isCommandPaletteOpen`, `isHelpDialogOpen`, the composer at `[data-chat-input="true"] .cm-content`, the terminal's `data-terminal-owner`, and `PluginPane` titling the page frame with the guest's name |
+| `inboxUsage.ts` | `useQuotaStore` (`results` with `configured`, `lastUpdated`, `dropdownProviderIds`, `selectedModels`, `extensionProviders`, `ensureLoadedForRuntime({ refresh })`), `quotaProviderList`, `selectVisibleModelEntries`, `formatWindowLabel` and the `UsageWindow` shape (`usedPercent`, `remainingPercent`, `windowSeconds`, `resetAt`, `valueLabel`); for `open-usage`: `useUIStore.setSettingsPage('usage')` and `setSettingsDialogOpen` |
+| `inboxNumbers.ts` | upstream's `switch_session_tab` being the bare `mod` prefix (`prefixStyle`) handled in the bubble phase of `useKeyboardShortcuts` (`forkShortcuts.test.ts` fails when it moves); no menu accelerator on `mod+1`…`mod+9`; the home frame being an `iframe` in `main` titled with the guest's name, and the sidebar pane carrying `data-fork-inbox-pane` |
 | `forkShortcuts.ts` (`TAKEN_OVER_SHORTCUTS`) | upstream's `new_chat_worktree` defaulting to `mod+shift+n` and its handler listening on the window in the bubble phase (`forkShortcuts.test.ts` fails when the default moves) |
 | `useSessionSearchSwitch.ts` | the window event `openchamber:sidebar-session-search` sent by `mod+k l` |
 | `leadQuestionNeedsAnswer.test.ts` | `buildSidebarWorkFacts`, `getLeadDigest` and the lead metadata shape |
@@ -209,6 +211,16 @@ Smoke test after each update (the original spike criteria):
       to the message box; the hidden Inbox does nothing with them.
 - [ ] Pausing Inbox in Settings → Extensions falls back to Sessions; enabling it
       brings the Inbox back.
+- [ ] Home's `v` cycles Board, Grid, Focus and Limits. Limits shows the
+      providers ticked in Settings › Usage (none ticked: a note pointing there);
+      `r` refreshes, `Enter` opens Settings › Usage. Focus shows slim limit lines
+      under its pills.
+- [ ] Holding ⌘ shows ⌘1…⌘9 on the Inbox's tiles (sidebar and home) after a
+      moment, gone on release. ⌘3 opens the third numbered thread from the chat,
+      the sidebar Inbox and home, with the composer focused. With no Inbox shown
+      (sidebar on Sessions, not home), ⌘1…⌘9 switch session tabs as upstream.
+- [ ] A finished thread opened from the Inbox stays in Needs you as "To handle";
+      ⌃⌥D in its chat marks it handled (toast), as do `x` and the card menu.
 - [ ] Light and dark themes both look right.
 
 Roll back: the quickest way is the official app (below). To get an older fork

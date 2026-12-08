@@ -54,6 +54,10 @@ describe('Inbox frame channel, version 2', () => {
     expect(request({ action: 'home-settings', payload: { set: { escapeGoesHome: 'no' } } }).success).toBe(false);
     expect(request({ action: 'home-settings', payload: { set: { other: true } } }).success).toBe(false);
     expect(request({ action: 'worktree-names' }).success).toBe(true);
+    expect(request({ action: 'get-usage' }).success).toBe(true);
+    expect(request({ action: 'open-usage' }).success).toBe(true);
+    expect(request({ action: 'get-usage', payload: { refresh: true } }).success).toBe(true);
+    expect(request({ action: 'get-usage', payload: { providers: ['claude'] } }).success).toBe(false);
     expect(request({ action: 'rename', payload: { sessionId: 'ses_1', title: 'Fix the parser' } }).success).toBe(true);
     expect(request({ action: 'rename-task', payload: { directory: '/work/a-wt', title: 'Parser' } }).success).toBe(true);
     expect(request({ action: 'rename', payload: { sessionId: 'ses_1', title: '   ' } }).success).toBe(false);
@@ -73,7 +77,7 @@ describe('Inbox frame channel, version 2', () => {
   });
 
   test('hello names the version and every action', () => {
-    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names'], pending: [], homeKey: 'mod+h' });
+    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage'], pending: [], homeKey: 'mod+h' });
     expect(inboxFrameHello(['new-thread']).pending).toEqual(['new-thread']);
   });
 });
