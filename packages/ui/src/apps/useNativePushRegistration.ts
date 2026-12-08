@@ -8,6 +8,7 @@ import { useUIStore } from '@/stores/useUIStore';
 
 import { MOBILE_CONNECTIONS_CHANGED_EVENT } from './mobileConnections';
 import { loadStoredPushToken, nativePushHasTarget, syncPushTokenToSavedConnections } from './mobilePushTokens';
+import { readPushTopic } from '@/fork/pushTopic';
 
 const getApnsEnvironment = (): 'sandbox' | 'production' | undefined => {
   if (typeof window === 'undefined') return undefined;
@@ -106,7 +107,7 @@ export const useNativePushRegistration = (options: { enabled: boolean }): void =
 
         const registrationHandle = await PushNotifications.addListener('registration', (token) => {
           lastTokenRef.current = token.value;
-          void getPushKey().then((pushKey) => {
+          void Promise.all([getPushKey(), readPushTopic()]).then(([pushKey, topic]) => {
             if (disposed || !useUIStore.getState().nativeNotificationsEnabled) return;
             const payload: ApnsTokenPayload = {
               token: token.value,
@@ -114,6 +115,7 @@ export const useNativePushRegistration = (options: { enabled: boolean }): void =
               environment: getApnsEnvironment(),
             };
             if (pushKey) payload.pushKey = pushKey;
+            if (topic) payload.topic = topic;
             tokenPayloadRef.current = payload;
             void syncToken(payload, 'register');
           });

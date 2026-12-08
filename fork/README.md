@@ -44,6 +44,8 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/apps/MobileApp.tsx` | 1 line, no line added (the file is over the size limit): the lazy `PluginPane` used only for guest pages loads `ForkPhoneGuestPane` instead |
 | `packages/ui/src/apps/MobileSessionsSheet.tsx` | 5 lines: import, `ForkPhoneSidebarSwitch` in the drawer header, `ForkPhoneSessionsOnly` around the header actions, `ForkPhoneSidebarBody` around the list part of the drawer (the file is at its 800-line limit now) |
 | `packages/ui/src/apps/deepLinks.ts` | 2 lines: links in the iPhone app's own scheme (`appLinks.ts`) read like `openchamber://` links |
+| `packages/ui/src/apps/useNativePushRegistration.ts` | 3 lines: import, the push key and `readPushTopic` read together, `topic` added to the registration |
+| `packages/ui/src/lib/api/push.ts` | 1 line: `topic?: string` on `ApnsTokenPayload` |
 | `packages/ui/src/components/chat/composer/input/useComposerRows.tsx` | 1 import line, and `ForkPhoneHomeSlot` wrapping the agent button at the end of the phone's model row (same lines) |
 
 Upstream tests that fail on purpose and are not run by `update.sh`:
@@ -88,6 +90,7 @@ conflict, so the smoke test below checks each of them:
 | `useForkPhoneShell.ts` | one `MobileSessionsSheet` being mounted at all times while connected (the phone's drawer, or the tablet's sidebar even when hidden), which mounts it through `ForkPhoneSidebarBody`; `document.visibilitychange` firing when the app returns to the foreground; `getRuntimeKey` naming the connection |
 | `ForkPhoneSidebar.tsx` | `MobileSessionsSheet`'s `surfaceContent` (search, empty state, list) being one block above the footer, the drawer's `close` callback, `GuestIcon` and `guestPackageIconSrc`, `PluginPane` with `INBOX_PANEL_MODE` |
 | `appLinks.ts` | `parseDeepLink` being the one reader of incoming app links |
+| `pushTopic.ts` | `@capacitor/app`'s `App.getInfo().id` being the bundle id; the server's `POST /api/push/apns-token` taking an optional `topic` (ignored by servers that do not know it) |
 | `ForkPhoneHomeButton.tsx` | `useComposerRows` building `mobileModelAgentRow` as the phone composer's bottom row with the agent button as its last item, the `home` icon |
 | `ForkPhoneGuestPane.tsx` | `MobileApp`'s lazy `PluginPane` being used only for the guest page, with `mode` and `surface="page"`; the surface's content box having a fixed height; `MobileFullscreenSurface` drawing its bar as a `header` directly inside the `section[role="dialog"]`, with the title in its `div.flex-1` and nothing after it when there is no `trailing`; `MOBILE_HEADER_BUTTON_CLASS`; the root class `oc-keyboard-open` while the native keyboard is up; `entityById` and `time.archived` on sessions; the `arrow-go-back`, `add` and `settings-3` icons |
 
@@ -301,14 +304,18 @@ team's builds stop working after seven days.
 2. **Fill in the identity**: `cp fork/ios.local.env.example fork/ios.local.env`,
    then set `TEAM_ID` (shown next to your team in Xcode > Settings > Accounts)
    and `BUNDLE_PREFIX` (a reverse-DNS prefix you own, such as `com.yourname`).
+   Add `PUSH=1` for notifications: the app then keeps its push entitlement and
+   tells the Mac its bundle id when it registers.
    The file is git-ignored.
 3. **Apply it**: `fork/ios-device.sh apply`. It rewrites the iOS project's bundle
    ids (`<BUNDLE_PREFIX>.OpenChamberInbox` and `.OpenChamberWidget`,
    `.OpenChamberShare`, `.OpenChamberNotificationService` after it), the team,
    the App Group (`group.<BUNDLE_PREFIX>.OpenChamberInbox`), the link scheme,
    the name under the icon ("OC Inbox": the home screen cuts "OpenChamber
-   Inbox" short), the icon (an amber mark), and
-   takes the push entitlement out. The originals wait in `fork/.ios-device/`;
+   Inbox" short), the icon (an amber mark), and takes the push entitlement out
+   unless `PUSH=1`. The notification service keeps reading links in the
+   `openchamber://` form the Mac seals them in, so a tap on a pull request or
+   workflow notification opens it. The originals wait in `fork/.ios-device/`;
    `fork/ios-device.sh undo` puts them back and `status` says which is on.
    Never commit these changes.
 4. **Get the phone ready**: plug it in, trust the Mac on the phone, and turn on
