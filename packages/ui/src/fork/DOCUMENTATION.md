@@ -1,8 +1,9 @@
 # Fork: Inbox in the left sidebar
 
 This folder holds everything a personal fork adds on top of an OpenChamber
-release: the owner's Inbox extension as a second view of the left sidebar, and
-five fixed keys for it. Upstream files carry only the hooks listed below, so a
+release: the owner's Inbox extension as a second view of the left sidebar,
+fixed keys for it, and the hooks its version 4 needs (skills on its first
+messages, the new-thread flow). Upstream files carry only the hooks listed below, so a
 rebase onto a new release touches as few upstream lines as possible.
 
 ## Ownership
@@ -23,8 +24,18 @@ rebase onto a new release touches as few upstream lines as possible.
   settle the open session's card.
 - `forkFocus.ts`: opening the sidebar, switching the view, and giving the
   keyboard back to the chat's message box.
-- `inboxFrameChannel.ts`: the private message the Inbox frame sends to give the
-  keyboard back (`return-focus`) or switch the view (`switch-view`).
+- `inboxFrameChannel.ts`: the private channel with the Inbox frame. Version 1
+  is the two fire-and-forget messages `return-focus` and `switch-view`. Version
+  2 has requests with ids and answers: `hello` (the version, the actions and a
+  kept event), `return-focus`, `switch-view`, `list-skills` (a project's skills,
+  and the `$name` mentions in a text), `open-draft` (the app's own draft for a
+  project, in its folder or a new worktree) and `new-thread`; and one event the
+  fork pushes, `new-thread`.
+- `guestSkills.ts`: which `$name` mentions in an extension's first message are
+  skills, with the composer's own functions.
+- `TAKEN_OVER_SHORTCUTS` in `forkShortcuts.ts`: upstream chords the fork takes
+  over. `mod+shift+n` (upstream's `new_chat_worktree`) opens the Inbox with its
+  new-thread flow.
 - `useInboxFrameFocus.ts`, `useInboxPeekGuard.ts`: frame focus for the focus
   key, and hover peek over a frame.
 - `useSessionSearchSwitch.ts`: `mod+k l` (open session list) while the Inbox
@@ -39,6 +50,13 @@ Upstream hooks:
   question counts as `needsAnswer` (cached per record with the other record
   facts). Its test is `leadQuestionNeedsAnswer.test.ts` here, so upstream tests
   stay untouched.
+- `lib/guests/start-session.ts`: `sendGuestFirstMessage` passes
+  `guestMessageSkills(text, directory)` as `skills`, so `$name` mentions in an
+  extension's first message attach as the composer attaches them.
+- The service route (`packages/sdk`, `packages/web/server/lib/openchamber-control`,
+  `openchamber-sessions/routes.ts`): `sessions.start` takes `skills` (names) and
+  the created session's first prompt goes through `sendPromptWithSkillsFork`
+  in `openchamber-sessions/prompt-skills.fork.ts`.
 - Stopping a run (`abort_run`): `lib/shortcuts/config.ts` binds it to
   `ctrl+alt+x` instead of `escape`; `hooks/useComposerAbortEscape.ts` stops on
   one press of that key from anywhere in the window (pinned columns and Mini
@@ -109,6 +127,23 @@ routine, the smoke test and how to install and roll back are in
 - Giving the keyboard back to the chat always runs `window.focus()` and then
   `focusChatInput()`. `⌃⌥F` from the chat or from the frame does it whenever the
   result is Sessions.
+- Version 2 requests pass the same frame check as version 1 and must match one
+  member of `inboxFrameRequestSchema` exactly (a strict discriminated union).
+  Answers `{ channel, v: 2, replyTo, ok, result | error }` go only to the
+  sender's own window (`event.source`), never broadcast. Pushed events are
+  `{ channel, v: 2, event, payload }`. An older Inbox never sends `v: 2`, and an
+  older fork never answers `hello`, so each side falls back by itself.
+- A skill mention attaches exactly when the composer would attach it: the name
+  is in `selectAvailableSkillsForDirectory` for the session's folder (policy
+  filtering included). A name OpenCode cannot resolve becomes the composer's
+  hidden instruction sentence, also on "Skill not found". Text without `$` (or
+  its full-width forms) sends exactly as before.
+- `mod+shift+n` is taken in a window capture listener before upstream's
+  bubble-phase handler sees it, only while the Inbox is available and no
+  portalled or modal popup owns the keys. It opens the sidebar on the Inbox,
+  focuses the frame and sends `new-thread`. The event is kept for 5 s and
+  handed to the next `hello`, because switching the sidebar from Sessions
+  mounts a new frame that cannot hear the push.
 
 ## Decisions
 
@@ -179,3 +214,22 @@ already understands. It also stops a no-related-target `pointerout` from the
 frame itself, which some pointer paths produce when entering a frame, so
 entering the Inbox does not close the peek. Changing `useSidebarPeek` instead
 would grow the upstream diff.
+
+### Why the page finds the skill names and the server only maps them
+
+The composer decides which `$name` tokens are skills from the UI's skill store,
+after the project's skill policies. The server cannot import that code, so for
+the service route the Inbox asks the page (`list-skills` with the text) and
+sends the names it got; the server maps names to OpenCode ids with
+`client.skill.list()` and keeps the composer's fallback sentence. Repeating
+the policy filter on the server was rejected: two copies of one rule drift.
+
+### Why the chord is taken in a capture listener and the schema keeps its default
+
+Changing `new_chat_worktree`'s default in `lib/shortcuts/config.ts` would edit
+an upstream file and every locale's Settings label. A capture listener on the
+window runs before upstream's handler and stops the event there, and
+`forkShortcuts.test.ts` fails when upstream moves the default, so the takeover
+cannot silently stop working. The desktop File menu's accelerator for the same
+chord is removed in `main.mjs`, since a menu accelerator never reaches the
+page.

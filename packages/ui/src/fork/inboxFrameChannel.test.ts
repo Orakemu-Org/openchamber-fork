@@ -44,6 +44,9 @@ describe('Inbox frame channel, version 2', () => {
     expect(request({ action: 'return-focus' }).success).toBe(true);
     expect(request({ action: 'list-skills', payload: { projectId: 'p1' } }).success).toBe(true);
     expect(request({ action: 'list-skills', payload: { directory: '/work/a', text: 'Use $writer' } }).success).toBe(true);
+    expect(request({ action: 'open-draft', payload: { projectId: 'p1', worktree: true } }).success).toBe(true);
+    expect(request({ action: 'new-thread' }).success).toBe(true);
+    expect(request({ action: 'open-draft', payload: { projectId: 'p1' } }).success).toBe(false);
   });
 
   test('refuses anything else: no id, unknown action, extra keys, a wrong payload, version 1 shapes', () => {
@@ -57,6 +60,7 @@ describe('Inbox frame channel, version 2', () => {
   });
 
   test('hello names the version and every action', () => {
-    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills'] });
+    expect(inboxFrameHello()).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread'], pending: [] });
+    expect(inboxFrameHello(['new-thread']).pending).toEqual(['new-thread']);
   });
 });

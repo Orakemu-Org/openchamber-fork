@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 
 import { normalizeCombo, SHORTCUT_SCHEMA } from '@/lib/shortcuts';
 
-import { FORK_SHORTCUTS, matchForkShortcut } from './forkShortcuts';
+import { FORK_SHORTCUTS, matchForkShortcut, matchTakenOverShortcut, TAKEN_OVER_SHORTCUTS } from './forkShortcuts';
 
 type Press = { key: string; code: string; ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean };
 
@@ -67,5 +67,21 @@ describe('fork shortcuts', () => {
     expect(matchForkShortcut(press({ key: '≥', code: 'Period', ctrl: true, alt: true }))).toBeNull();
     expect(matchForkShortcut(press({ key: '.', code: 'Period' }))).toBeNull();
     expect(matchForkShortcut(press({ key: '>', code: 'Period', ctrl: true, meta: true, shift: true }))).toBeNull();
+  });
+
+  test('takes over exactly the upstream bindings it names, and upstream still binds them as expected', () => {
+    for (const shortcut of TAKEN_OVER_SHORTCUTS) {
+      const owners = SHORTCUT_SCHEMA.filter((action) => firstChord(action.defaultBinding) === normalizeCombo(shortcut.combo)).map((action) => action.id);
+      expect(owners).toEqual([shortcut.upstreamAction]);
+    }
+    expect(TAKEN_OVER_SHORTCUTS.map((shortcut) => [shortcut.command, shortcut.combo, shortcut.upstreamAction])).toEqual([['new-thread', 'mod+shift+n', 'new_chat_worktree']]);
+  });
+
+  test('matches mod+shift+n for the new thread, and nothing near it', () => {
+    const withMod = (shortcut: Omit<Press, 'ctrl' | 'meta'>) =>
+      [matchTakenOverShortcut(press({ ...shortcut, ctrl: true })), matchTakenOverShortcut(press({ ...shortcut, meta: true }))].filter(Boolean);
+    expect(withMod({ key: 'N', code: 'KeyN', shift: true })).toEqual(['new-thread']);
+    expect(withMod({ key: 'n', code: 'KeyN' })).toEqual([]);
+    expect(matchTakenOverShortcut(press({ key: 'N', code: 'KeyN', shift: true }))).toBeNull();
   });
 });

@@ -12,7 +12,7 @@ import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
 
-import { matchForkShortcut, type ForkShortcutCommand } from './forkShortcuts';
+import { matchForkShortcut, matchTakenOverShortcut, type ForkShortcutCommand } from './forkShortcuts';
 import { openSidebar, toggleSidebarView } from './forkFocus';
 import { INBOX_GUEST_ID } from './inboxGuest';
 import { useForkSidebarViewStore } from './sidebarView';
@@ -87,6 +87,11 @@ const runCommand = (command: ForkShortcutCommand, context: ShortcutContext) => {
       openSidebar();
       viewStore.requestFrameFocus();
       return;
+    case 'new-thread':
+      openSidebar();
+      viewStore.requestFrameFocus();
+      viewStore.sendFrameEvent('new-thread');
+      return;
     case 'next-needs-me':
     case 'snooze-card':
     case 'settle-card':
@@ -109,7 +114,19 @@ export const useForkShortcuts = (inboxAvailable: boolean) => {
       event.preventDefault();
       runCommand(command, contextRef.current);
     };
+    const handleTakenOverKeyDown = (event: KeyboardEvent) => {
+      if (!contextRef.current.inboxAvailable || event.defaultPrevented || event.repeat || isIMECompositionEvent(event)) return;
+      const command = matchTakenOverShortcut(event);
+      if (!command || keysOwnedElsewhere()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      runCommand(command, contextRef.current);
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleTakenOverKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleTakenOverKeyDown, true);
+    };
   }, []);
 };

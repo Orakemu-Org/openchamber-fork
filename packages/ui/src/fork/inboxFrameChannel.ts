@@ -2,15 +2,18 @@ import React from 'react';
 import { z } from 'zod';
 
 import { useGuestsStore } from '@/lib/guests/store';
+import { createWorktreeSession } from '@/lib/worktreeSessionCreator';
 import { useProjectsStore } from '@/stores/useProjectsStore';
+import { useSessionUIStore } from '@/sync/session-ui-store';
 
-import { returnKeyboardToChat, toggleSidebarView } from './forkFocus';
+import { openSidebar, returnKeyboardToChat, toggleSidebarView } from './forkFocus';
+import { useForkSidebarViewStore } from './sidebarView';
 import { availableSkillsFor, skillMentionsIn } from './guestSkills';
 import { INBOX_GUEST_ID } from './inboxGuest';
 
 export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
 
-const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills'] as const;
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread'] as const;
 
 export const inboxFrameMessageSchema = z.strictObject({
   channel: z.literal(INBOX_FRAME_CHANNEL),
@@ -24,6 +27,12 @@ export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...envelope, action: z.literal('hello') }),
   z.strictObject({ ...envelope, action: z.literal('return-focus') }),
   z.strictObject({ ...envelope, action: z.literal('switch-view') }),
+  z.strictObject({ ...envelope, action: z.literal('new-thread') }),
+  z.strictObject({
+    ...envelope,
+    action: z.literal('open-draft'),
+    payload: z.strictObject({ projectId: z.string().min(1).max(256), worktree: z.boolean() }),
+  }),
   z.strictObject({
     ...envelope,
     action: z.literal('list-skills'),
@@ -40,11 +49,11 @@ type InboxFrameRequest = z.infer<typeof inboxFrameRequestSchema>;
 type ListedSkill = { name: string; description: string; scope: 'project' | 'user' };
 
 type InboxFrameResult =
-  | { version: 2; actions: readonly string[] }
+  | { version: 2; actions: readonly string[]; pending: string[] }
   | { done: true }
   | { skills: ListedSkill[]; mentions: string[] };
 
-export const inboxFrameHello = () => ({ version: 2 as const, actions: [...INBOX_FRAME_ACTIONS] });
+export const inboxFrameHello = (pending: string[] = []) => ({ version: 2 as const, actions: [...INBOX_FRAME_ACTIONS], pending });
 
 export const isInboxFrame = (frame: { inPane: boolean; title: string }, inboxName: string | undefined) =>
   frame.inPane || (inboxName !== undefined && frame.title === inboxName);
@@ -55,17 +64,45 @@ class ChannelError extends Error {
   }
 }
 
-const skillsDirectory = (payload: { projectId?: string; directory?: string }): string | null => {
-  if (!payload.projectId) return payload.directory ?? null;
-  const project = useProjectsStore.getState().projects.find((entry) => entry.id === payload.projectId);
+const skillsDirectory = (payload: { projectId?: string; directory?: string }): string | null => (
+  payload.projectId ? projectNamed(payload.projectId).path : payload.directory ?? null
+);
+
+const projectNamed = (projectId: string) => {
+  const project = useProjectsStore.getState().projects.find((entry) => entry.id === projectId);
   if (!project) throw new ChannelError('NOT_FOUND', 'No such project.');
-  return project.path;
+  return project;
+};
+
+const openDraft = async (projectId: string, worktree: boolean) => {
+  const project = projectNamed(projectId);
+  const sessions = useSessionUIStore.getState();
+  if (!worktree) {
+    sessions.openNewSessionDraft({ selectedProjectId: project.id, directoryOverride: project.path });
+    returnKeyboardToChat();
+    return;
+  }
+  if (sessions.newSessionDraft.open && sessions.newSessionDraft.target === 'chat') sessions.closeNewSessionDraft();
+  useProjectsStore.getState().setActiveProject(project.id);
+  const created = await createWorktreeSession();
+  if (!created) throw new ChannelError('FAILED', 'The worktree draft did not open.');
+  returnKeyboardToChat();
 };
 
 const answer = async (request: InboxFrameRequest): Promise<InboxFrameResult> => {
   switch (request.action) {
-    case 'hello':
-      return inboxFrameHello();
+    case 'hello': {
+      const pending = useForkSidebarViewStore.getState().takeFrameEvent(Date.now());
+      return inboxFrameHello(pending ? [pending.name] : []);
+    }
+    case 'new-thread':
+      openSidebar();
+      useForkSidebarViewStore.getState().requestFrameFocus();
+      useForkSidebarViewStore.getState().sendFrameEvent('new-thread');
+      return { done: true };
+    case 'open-draft':
+      await openDraft(request.payload.projectId, request.payload.worktree);
+      return { done: true };
     case 'return-focus':
       returnKeyboardToChat();
       return { done: true };
@@ -115,4 +152,12 @@ export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, [enabled, paneRef]);
+
+  const frameEvent = useForkSidebarViewStore((state) => state.frameEvent);
+  React.useEffect(() => {
+    if (!enabled || !frameEvent || frameEvent.at === 0) return;
+    const target = paneRef.current?.querySelector('iframe')?.contentWindow;
+    if (!target) return;
+    target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, event: frameEvent.name, payload: { seq: frameEvent.seq } }, '*');
+  }, [enabled, paneRef, frameEvent]);
 };

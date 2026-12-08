@@ -1,6 +1,6 @@
 import { eventMatchesShortcut } from '@/lib/shortcuts';
 
-export type ForkShortcutCommand = 'toggle-view' | 'focus-inbox' | 'next-needs-me' | 'snooze-card' | 'settle-card';
+export type ForkShortcutCommand = 'toggle-view' | 'focus-inbox' | 'next-needs-me' | 'snooze-card' | 'settle-card' | 'new-thread';
 
 type ForkShortcut = {
   command: ForkShortcutCommand;
@@ -14,6 +14,14 @@ export const FORK_SHORTCUTS: readonly ForkShortcut[] = [
   { command: 'snooze-card', combo: 'ctrl+alt+s' },
   { command: 'settle-card', combo: 'ctrl+alt+e' },
 ];
+
+export const TAKEN_OVER_SHORTCUTS: readonly (ForkShortcut & { upstreamAction: string })[] = [
+  { command: 'new-thread', combo: 'mod+shift+n', upstreamAction: 'new_chat_worktree' },
+];
+
+export const matchTakenOverShortcut = (event: KeyboardEvent): ForkShortcutCommand | null => (
+  TAKEN_OVER_SHORTCUTS.find((shortcut) => eventMatchesShortcut(event, shortcut.combo))?.command ?? null
+);
 
 export const forkShortcutCombo = (command: ForkShortcutCommand): string => (
   FORK_SHORTCUTS.find((shortcut) => shortcut.command === command)?.combo ?? ''

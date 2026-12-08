@@ -17,6 +17,9 @@ New files only (no upstream conflicts possible):
 - `packages/ui/src/fork/`: the sidebar view, the keys, their tests and notes.
 - `packages/web/server/lib/guests/service-host-start.fork.test.js`: the test of the
   `sessions.start` patch below.
+- `packages/web/server/lib/openchamber-sessions/prompt-skills.fork.ts` and its
+  test: `$skill` names on a programmatic first message become skill attachments,
+  as the composer's are.
 - `fork/`: this file, `update.sh` and `install.sh`.
 
 Upstream files edited (these are where a rebase can conflict):
@@ -27,8 +30,11 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/components/session/sidebar/sections/workFacts.ts` | a lead's open digest question counts as "needs an answer" |
 | `packages/electron/package.json` | `build.productName` "OpenChamber Inbox", `build.appId` `dev.openchamber.desktop.inbox` |
 | `packages/electron/auto-update.mjs` | `isAutoUpdateSupported` is always false; the update dialog's download refuses |
-| `packages/electron/main.mjs` | the Help menu's "Keyboard shortcuts" item loses its `Cmd+.` / `Ctrl+.` accelerator, so `⌘.` reaches the page (the fork's Inbox key) |
-| `packages/sdk/src/service-host.ts`, `packages/sdk/src/service-host-schemas.ts` | a service's `sessions.start` also takes `lead`, `worktree`, `branch`, `folder` and `link`, and its answer may carry `linked` |
+| `packages/electron/main.mjs` | the Help menu's "Keyboard shortcuts" item loses its `Cmd+.` / `Ctrl+.` accelerator, so `⌘.` reaches the page (the fork's Inbox key); File > New Worktree loses `Cmd+Shift+N` / `Ctrl+Shift+N`, which opens the Inbox's new-thread flow instead |
+| `packages/sdk/src/service-host.ts`, `packages/sdk/src/service-host-schemas.ts` | a service's `sessions.start` also takes `lead`, `worktree`, `branch`, `folder`, `link` and `skills` (at most 20 names), and its answer may carry `linked` |
+| `packages/web/server/lib/openchamber-control/contracts.ts`, `service.ts` | `session.create` carries `skills` to the sessions route (same lines, no new ones) |
+| `packages/web/server/lib/openchamber-sessions/routes.ts` | the first prompt of a created session goes through `sendPromptWithSkillsFork` with the request's `skills` (same line count) |
+| `packages/ui/src/lib/guests/start-session.ts` | an extension's first message (`startSession`) attaches its `$skill` mentions through `guestMessageSkills` |
 | `packages/web/server/lib/guests/service-host-api.ts` | `sessions.start` links `link` to the created session through `session.link`; a failed link answers `linked: false` and keeps the session |
 | `packages/ui/src/lib/shortcuts/config.ts` | `abort_run` (stop the running agent) is `ctrl+alt+x` instead of `escape` |
 | `packages/ui/src/hooks/useComposerAbortEscape.ts` | stops on one press of the `abort_run` key from anywhere in the window, instead of a double Escape in the composer |
@@ -64,7 +70,10 @@ conflict, so the smoke test below checks each of them:
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
 | `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
 | `forkFocus.ts` | `focusChatInput` (the chat's message box), `useUIStore.setSidebarOpen` |
-| `inboxFrameChannel.ts` | `PluginPane` titling its `iframe` with the guest's name (the rail's Inbox frame); the frame's `contentWindow` being the sender of the Inbox's `postMessage`; `zod` in `packages/ui` |
+| `inboxFrameChannel.ts` | `PluginPane` titling its `iframe` with the guest's name (the rail's Inbox frame); the frame's `contentWindow` being the sender of the Inbox's `postMessage`; `zod` in `packages/ui`; for `open-draft`: `openNewSessionDraft`, `closeNewSessionDraft`, `setActiveProject` and `createWorktreeSession` |
+| `guestSkills.ts` | `collectInlineSkillMentions`, `selectAvailableSkillsForDirectory`, `selectSkillsLoadedForDirectory`, `loadSkills`, `buildSkillMentionInstruction` and the `SkillMentions` shape `sendMessage` takes |
+| `prompt-skills.fork.ts` | `client.skill.list()`, `session.prompt` taking `skills: [{ id }]`, `session.synthetic`, and OpenCode's "Skill not found" message (the composer's fallback in `message-queue/skills.ts`) |
+| `forkShortcuts.ts` (`TAKEN_OVER_SHORTCUTS`) | upstream's `new_chat_worktree` defaulting to `mod+shift+n` and its handler listening on the window in the bubble phase (`forkShortcuts.test.ts` fails when the default moves) |
 | `useSessionSearchSwitch.ts` | the window event `openchamber:sidebar-session-search` sent by `mod+k l` |
 | `leadQuestionNeedsAnswer.test.ts` | `buildSidebarWorkFacts`, `getLeadDigest` and the lead metadata shape |
 
@@ -162,6 +171,12 @@ Smoke test after each update (the original spike criteria):
 - [ ] In the Inbox view the Settings gear at the bottom opens Settings, and
       `⌘K L` switches to Sessions with the search field focused.
 - [ ] "New worktree" from the command palette opens while the Inbox shows.
+- [ ] ⌘⇧N from the chat (sidebar on Sessions too) shows the Inbox with the
+      new-thread flow open, and no worktree draft opens; inside the Inbox, ⌘⇧N
+      and `c` open it as well. `1` then `Enter` opens a draft in a new
+      worktree with the message box focused and nothing sent.
+- [ ] A first message naming a `$skill` (start-work prompt, or the flow's
+      message field) reaches the session with the skill attached.
 - [ ] Pausing Inbox in Settings → Extensions falls back to Sessions; enabling it
       brings the Inbox back.
 - [ ] Light and dark themes both look right.
