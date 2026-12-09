@@ -79,7 +79,7 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/hooks/useComposerAbortEscape.ts` | stops on one press of the `abort_run` key from anywhere in the window, instead of a double Escape in the composer |
 | `packages/ui/src/hooks/useKeyboardShortcuts.ts` | 4 lines: the registry's `abort_run` handler goes, so one press stops once |
 | `packages/ui/src/components/chat/composer/ui/ComposerActionButtons.tsx` | 1 line: the Stop tooltip names the key once |
-| `packages/ui/src/hooks/useChatTimelineScroll.ts` | 5 lines, none added (the file is over the size limit): the `readPosition` import on the `sessionScrollMemory` import line; `useReadPositionFork` on the `lastSessionKeyRef` line; on entry `unseenTargetFork` beside the guest `focusEnd()`, and its target in the remembered position's place (3 lines) |
+| `packages/ui/src/hooks/useChatTimelineScroll.ts` | 7 lines, none added (the file is over the size limit): the `readPosition` import on the `sessionScrollMemory` import line; `useReadPositionFork` on the `lastSessionKeyRef` line; on entry the focus request read through `withoutPlainOpenFork`, `unseenTargetFork` on the line of the guest `focusEnd()` (dropped), and its target in the remembered position's place (4 lines); the request effect's request read through `withoutPlainOpenFork` |
 | `packages/ui/src/components/ui/HelpDialog.tsx` | 1 line: the stop entry uses "Stop generating" (the old string said "double press" in every language) |
 | `packages/ui/src/apps/MobileApp.tsx` | 1 line, no line added (the file is over the size limit): the lazy `PluginPane` used only for guest pages loads `ForkPhoneGuestPane` instead |
 | `packages/ui/src/apps/MobileSessionsSheet.tsx` | 5 lines: import, `ForkPhoneSidebarSwitch` in the drawer header, `ForkPhoneSessionsOnly` around the header actions, `ForkPhoneSidebarBody` around the list part of the drawer (the file is at its 800-line limit now) |
@@ -333,6 +333,10 @@ Smoke test after each update (the original spike criteria):
       last read", the jump-to-latest arrow showing. Half-read a long answer
       and come back: it opens where you stopped, two lines of what you read
       above. A thread with nothing new opens as before.
+- [ ] Scroll up in a thread, then open that same thread from the Inbox (`→`,
+      `Enter`, a click on its card, `⌘1`): nothing moves, also after the
+      keyboard comes back to the message box. Opening another thread from the
+      Inbox lands where opening it from the sidebar does.
 - [ ] With the Inbox's "open the next thread" setting on (Inbox 5.10), reply
       in a thread that needs you: a notice "Opening <title> in 2 s" right
       above the message box (above a question or permission card when one

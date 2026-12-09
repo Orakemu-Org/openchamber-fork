@@ -904,12 +904,21 @@ desktop and the phone alike, and records how far they read.
   visit stands in, taken when the thread is selected. A thread never viewed
   anywhere opens at its last prompt, without a divider. With nothing new,
   upstream decides: a remembered position, else the end.
-- The Inbox's plain open (an extension focus request without a message),
-  which upstream sends to the end, gives way, and so does a message link into
-  the unread part, which is what a push tap sends (the turn's reply). Both
-  requests are settled, so the column's link effect does not run them after.
-  A link to a message already read keeps upstream's handling, and so does a
-  waiting page.
+- An extension's plain open (a focus request without a message, what the
+  Inbox sends for `→`, `Enter`, a click on a card or `⌘1`…`⌘9`), which
+  upstream sends to the end, counts as no request at all
+  (`withoutPlainOpenFork`): both places the column reads focus requests (the
+  entry and the request effect) settle it and go on as for a sidebar open. So
+  opening another thread from the Inbox follows the rules above exactly as the
+  sidebar does (first unseen message, the reached point, else upstream's
+  remembered position, else the end), and opening the thread that is already
+  open moves nothing, unread messages or not. A message link into the unread
+  part, which is what a push tap sends (the turn's reply), gives way to the
+  unseen target and is settled too. A link to a message already read keeps
+  upstream's handling, and so does a waiting page.
+- The Inbox hands the keyboard back after an open (`return-focus`:
+  `window.focus()`, then the composer); on the desktop nothing scrolls the
+  transcript on a composer focus, so the position stays.
 - The opening position is upstream's remembered-position restore, so the
   follow is released and the jump-to-latest button shows: output streaming in
   below does not move the reader.
@@ -921,12 +930,27 @@ desktop and the phone alike, and records how far they read.
 
 Upstream hooks, all in `hooks/useChatTimelineScroll.ts` (over the size limit,
 so same-line edits): the import on the `sessionScrollMemory` import line;
-`useReadPositionFork(...)` on the `lastSessionKeyRef` line; on entry
-`unseenTargetFork(...)` before upstream's guest `focusEnd()`, which it skips
-when there is a target, the target taking the remembered position's place,
-and a link request yielding to it.
+`useReadPositionFork(...)` on the `lastSessionKeyRef` line; on entry the
+focus request read through `withoutPlainOpenFork(...)`, and
+`unseenTargetFork(...)` on the line of upstream's guest `focusEnd()`, which
+no request reaches any more, the target taking the remembered position's
+place and a link request yielding to it; the request effect reads its request
+through `withoutPlainOpenFork(...)` too.
 
 ### Decisions
+
+#### Why an extension's plain open counts as no request and does not go to the end
+
+Upstream sends a guest's open without a message to the end, both when it
+opens a thread and when it lands on the thread already open, because the
+request is all the column knows. For the Inbox that is the common way to open
+a thread, so it threw away the reading position and, on the open thread,
+jumped to the bottom on every `→`. A sidebar open has no request and gets
+upstream's remembered position and the fork's unseen target, which is what
+the owner wants from the Inbox too. Telling the Inbox's requests apart from
+other extensions' is not possible (a request carries no guest), so every
+extension's plain open now behaves as a sidebar open; a guest that wants the
+end can link the last message.
 
 #### Why the read record lives on the device and not on the server
 

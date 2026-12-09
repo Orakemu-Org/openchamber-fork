@@ -16,7 +16,7 @@ import {
     type PositionTarget,
     type ViewportAnchorAlignment,
 } from '@/components/chat/lib/scroll/messageViewportAnchor';
-import { canRestoreDesktopScrollFromFullHistory, captureScrollOnStorageFlush, readSessionScrollPosition, rememberSessionViewport } from '@/components/chat/lib/scroll/sessionScrollMemory'; import { unseenTargetFork, useReadPositionFork } from '@/fork/readPosition';
+import { canRestoreDesktopScrollFromFullHistory, captureScrollOnStorageFlush, readSessionScrollPosition, rememberSessionViewport } from '@/components/chat/lib/scroll/sessionScrollMemory'; import { unseenTargetFork, useReadPositionFork, withoutPlainOpenFork } from '@/fork/readPosition';
 import {
     isWaitingPageRevealPending,
     pendingWaitingPageID,
@@ -930,8 +930,8 @@ export const useChatTimelineScroll = ({
         if (scrollRef.current === scrollNode && (handledEntryRef.current?.key !== currentSessionKey || rebuilt)) {
             handledEntryRef.current = { key: currentSessionKey, node: new WeakRef(scrollNode) };
             turnAnchorMemory.restore(currentSessionKey, currentSessionIdRef.current, scrollNode);
-            const linkRequest = peekMessageFocus(currentSessionIdRef.current, pinned);
-            const unseen = unseenTargetFork(currentSessionIdRef.current, scrollNode, listRef.current, linkRequest, pinned); if (linkRequest?.messageId === null && !unseen) focusEnd();
+            const linkRequest = withoutPlainOpenFork(peekMessageFocus(currentSessionIdRef.current, pinned));
+            const unseen = unseenTargetFork(currentSessionIdRef.current, scrollNode, listRef.current, linkRequest, pinned);
             const pageRequested = !pinned && isWaitingPageRevealPending(currentSessionIdRef.current);
             const remembered = pageRequested ? null : unseen ?? readSessionScrollPosition(currentSessionKey);
             const heldTop = linkRequest || pageRequested || remembered ? null : takeHeldAnchor(scrollNode);
@@ -968,7 +968,7 @@ export const useChatTimelineScroll = ({
         if (!scrollNode || !currentSessionKey) return;
         const showRequested = () => {
             if (scrollRef.current !== scrollNode || handledEntryRef.current?.key !== currentSessionKey) return;
-            const request = peekMessageFocus(currentSessionIdRef.current, pinned);
+            const request = withoutPlainOpenFork(peekMessageFocus(currentSessionIdRef.current, pinned));
             if (!request) return;
             const served = linkServedRef.current;
             if (served?.key === currentSessionKey && served.serial === request.serial) return;
