@@ -90,6 +90,8 @@ rebase onto a new release touches as few upstream lines as possible.
   `keysOwned.ts`: whether a popup, the selection toolbar or a suspended
   shortcut registry owns the keys (`keysOwnedElsewhere`), shared by the fork's
   keys, `←` and Escape-goes-home.
+- `inboxFocused.ts`: the `inbox-focused` event for the two paths that hand
+  the keyboard to the sidebar Inbox (`⌘.`, `←`).
 - `ForkOpenNextNotice.tsx`: the open-next notice above the composer, portalled
   into the main column's composer slot while a countdown runs.
 - `frameEvents.ts`, `ownerSent.ts`, `openNext.ts`: the next thread after the
@@ -667,7 +669,7 @@ only when they are listed, and an older fork never lists them.
 - **`frame-events { events: string[] }`** (at most 10 names of 1 to 40
   characters) → `{ events: string[] }`: the names this fork will push to the
   asking frame from now on. Of the names asked for, it keeps those it knows
-  (`message-sent`, `tabs-changed`) and drops the rest. Each request replaces
+  (`message-sent`, `tabs-changed`, `inbox-focused`) and drops the rest. Each request replaces
   the frame's earlier list (`[]` stops them). The list belongs to the frame
   element, so a frame the host rebuilds (new version, revision or grants)
   starts with none: send it on every load, after `hello`. Nothing is pushed to
@@ -709,6 +711,18 @@ only when they are listed, and an older fork never lists them.
     send that failed goes back into the composer and emits nothing; sending
     it again is a new send;
   - a dismissed question (`cancelForm`), which answers nothing.
+- **Event `inbox-focused { by, sessionId }`**, `by` `shortcut` (`⌘.`) or
+  `composer-arrow` (`←` from an empty composer), `sessionId` the thread open
+  when the key was pressed or `null`. Posted to the sidebar pane's frame only,
+  right before the fork focuses it on those two paths (`focusSidebarInbox`,
+  then `useInboxFrameFocus`), once per key press. Nothing else sends it: not
+  `⌘⇧N`'s focus, not a popover closing and refocusing the frame, not a click,
+  not home's focus. When the press mounts a new frame (the sidebar was on
+  Sessions), that frame cannot have asked yet: it gets the event when its
+  `frame-events` asks for it, if that comes within 5 s, no other focus
+  request came in between and the frame still has the focus. The Inbox puts
+  its cursor on the open thread's card on this event instead of guessing from
+  the last click.
 - **`open-next { sessionId, title, left, delayMs }`**: `sessionId` 1 to 256
   characters, `title` 1 to 200 after trimming, `left` an integer 0 to 10 000,
   `delayMs` a number. The answer comes when the countdown settles:

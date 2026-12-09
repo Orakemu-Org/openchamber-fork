@@ -72,7 +72,7 @@ const runCommand = (command: ForkShortcutCommand, context: ShortcutContext) => {
         toast.info(INBOX_INACTIVE);
         return;
       }
-      focusSidebarInbox();
+      focusSidebarInbox('shortcut');
       return;
     case 'go-home':
       if (!context.inboxAvailable) {

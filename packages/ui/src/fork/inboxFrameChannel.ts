@@ -15,6 +15,7 @@ import { readUsage, type UsageReply } from './inboxUsage';
 import { INBOX_FRAME_CHANNEL, inboxFrameOf, isSidebarPaneFrame, sidebarPaneFrame } from './inboxFrames';
 import { usePhoneHomeStatusStore } from './phoneHomeStatus';
 import { listenToFrameEvents } from './frameEvents';
+import { announceAfterOptIn } from './inboxFocused';
 import { cancelOpenNext, openNext, type OpenNextResult } from './openNext';
 import { sessionTabStates, watchSessionTabsForInbox, type SessionTabsReply } from './sessionTabs';
 
@@ -184,8 +185,11 @@ const answer = async (request: InboxFrameRequest, device: InboxFrameDevice, fram
     case 'page-events':
       usePhoneHomeStatusStore.setState({ barEvents: request.payload.events });
       return { done: true };
-    case 'frame-events':
-      return { events: listenToFrameEvents(frame, request.payload.events) };
+    case 'frame-events': {
+      const events = listenToFrameEvents(frame, request.payload.events);
+      announceAfterOptIn(frame);
+      return { events };
+    }
     case 'open-next':
       return openNext(request.payload);
     case 'cancel-next':
