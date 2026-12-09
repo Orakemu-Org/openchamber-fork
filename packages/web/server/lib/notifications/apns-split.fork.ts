@@ -59,6 +59,22 @@ export const readInboxApnsConfigFork = async (fsPromises: Pick<ApnsDependencies[
   return { keyId, teamId, bundleId, p8, environment: null };
 };
 
+let visibleTimeSend: (() => void) | null = null;
+
+export const expectVisibleTimeSendFork = (beforeSend: () => void) => {
+  visibleTimeSend = beforeSend;
+  queueMicrotask(() => {
+    if (visibleTimeSend === beforeSend) visibleTimeSend = null;
+  });
+};
+
+const takeVisibleTimeSend = () => {
+  const beforeSend = visibleTimeSend;
+  visibleTimeSend = null;
+  beforeSend?.();
+  return beforeSend !== null;
+};
+
 export const createApnsSplitFork = (createRuntime: typeof createApnsRuntime, deps: ApnsDependencies): ApnsSplitRuntime => {
   const { fsPromises } = deps;
   let reportedProblem: string | null = null;
@@ -109,10 +125,11 @@ export const createApnsSplitFork = (createRuntime: typeof createApnsRuntime, dep
     await Promise.all([upstream.removeApnsDevicesOfSessions(sessionKeys, keep), fork.removeApnsDevicesOfSessions(sessionKeys, keep)]);
   };
 
-  const sendApnsToAllUiSessions = async (payload: ApnsPayload = {}, options: ForkOnlyFlag = {}) => {
+  const sendApnsToAllUiSessions = async (payload: ApnsPayload = {}, options = {}) => {
+    const forkOnly = takeVisibleTimeSend();
     const forkOn = (await readConfig()) !== null;
     await Promise.all([
-      options.forkOnlyFork ? undefined : upstream.sendApnsToAllUiSessions(payload, options),
+      forkOnly ? undefined : upstream.sendApnsToAllUiSessions(payload, options),
       forkOn ? fork.sendApnsToAllUiSessions(payload, options) : undefined,
     ]);
   };

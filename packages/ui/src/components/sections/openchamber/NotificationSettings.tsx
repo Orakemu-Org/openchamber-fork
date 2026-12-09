@@ -5,11 +5,11 @@ import { toast } from '@/components/ui';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { useWaitingBlink } from '@/hooks/useDurationTicker';
 import { pushDeliveryLocalOnlyHintKey, usePushDeliveryLocalOnly } from '@/hooks/usePushDeliveryLocalOnly';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/utils'; import { ForkInboxPushSetting } from '@/fork/ForkInboxPushSetting';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { getClientPlatform } from '@/lib/platform';
-import { useI18n } from '@/lib/i18n'; import { ForkInboxPushSetting } from '@/fork/ForkInboxPushSetting';
+import { useI18n } from '@/lib/i18n';
 import {
   SettingsSection,
   SettingsTwoColumn,

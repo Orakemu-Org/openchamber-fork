@@ -4,11 +4,10 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { z } from 'zod';
 
 import { hasRelayProvenance } from '../relay/provenance.js';
-import { inboxApnsConfigPathFork, readInboxApnsConfigFork, type ForkOnlyFlag } from './apns-split.fork.js';
+import { expectVisibleTimeSendFork, inboxApnsConfigPathFork, readInboxApnsConfigFork, type ForkOnlyFlag } from './apns-split.fork.js';
 import { hasErrorMessage, isJsonObject, isString } from './inputs.js';
-import type { ApnsClearRequest, ApnsPayload } from './apns-runtime.js';
+import type { ApnsClearRequest } from './apns-runtime.js';
 import type { JsonValue } from './contracts.js';
-import type { PushOptions } from './push-fanout.js';
 import type { createPushTags } from './push-tags.js';
 
 type PushTags = ReturnType<typeof createPushTags>;
@@ -47,21 +46,15 @@ const rememberPhoneOnlyDelivery = (open: PushTags['open'], tag: string, nid: num
   }
 };
 
-export const sendWhileDesktopVisibleFork = (
-  pushTags: PushTags,
-  buildPayload: () => ApnsPayload,
-  send: ((payload: ApnsPayload, options: ForkOnlyFlag) => PromiseLike<void> | void) | undefined,
-  options: PushOptions,
-): Promise<void> => {
-  if (!send || !whileDesktopVisibleFork()) return Promise.resolve();
+export const sendsWhileDesktopVisibleFork = (pushTags: PushTags, tag: string, nid: JsonValue | undefined): boolean => {
+  if (!whileDesktopVisibleFork()) return false;
   const pendingBefore = pushTags.countBadge('');
-  const payload = buildPayload();
-  if (pendingBefore === 0) pushTags.clearPendingBadge();
-  const nid = Number(payload.data?.nid);
-  if (payload.tag && Number.isFinite(nid)) rememberPhoneOnlyDelivery(pushTags.open, payload.tag, nid);
-  return Promise.resolve(send(payload, { ...options, forkOnlyFork: true })).catch((error) => {
-    console.warn(`${LOG_PREFIX} push while the desktop is visible failed:`, hasErrorMessage(error) ? error.message : error);
+  expectVisibleTimeSendFork(() => {
+    if (pendingBefore === 0) pushTags.clearPendingBadge();
   });
+  const delivered = Number(nid);
+  if (tag && Number.isFinite(delivered)) rememberPhoneOnlyDelivery(pushTags.open, tag, delivered);
+  return true;
 };
 
 const cutoffOf = (recorded: JsonValue | undefined, fallback: number) =>

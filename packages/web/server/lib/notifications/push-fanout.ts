@@ -6,7 +6,7 @@ import type { createApnsRuntime } from './apns-runtime.js';
 import type { ExtensionNotificationDelivery } from './extension-channels.js';
 import type { createPushRuntime } from './push-runtime.js';
 import type { createPushTags, PushClaim } from './push-tags.js';
-import type { PushContent } from './push-seal.js'; import { sendWhileDesktopVisibleFork } from './apns-while-visible.fork.js';
+import type { PushContent } from './push-seal.js'; import { sendsWhileDesktopVisibleFork } from './apns-while-visible.fork.js';
 
 export type NotificationKind = ExtensionNotificationDelivery['notification']['kind'];
 export type PushOptions = Parameters<ReturnType<typeof createPushRuntime>['sendPushToAllUiSessions']>[1];
@@ -113,8 +113,8 @@ export const createPushFanout = ({
       Promise.resolve(sendPushToAllUiSessions?.(toWebPushPayload(claim ? { ...payload, data: { ...payload.data, nid: claim.nid } } : payload), options)).catch((error) => {
         console.warn('[Push] web-push fanout failed:', (hasErrorMessage(error) ? error.message : undefined) ?? error);
       }),
-      interactiveVisible
-        ? sendWhileDesktopVisibleFork(pushTags, () => toApnsGenericPayload({ ...payload, phoneBody, nid: claim?.nid ?? payload.data.nid }), sendApnsToAllUiSessions, options)
+      interactiveVisible && !sendsWhileDesktopVisibleFork(pushTags, tag, claim?.nid ?? payload.data.nid)
+        ? Promise.resolve()
         : Promise.resolve(sendApnsToAllUiSessions?.(toApnsGenericPayload({ ...payload, phoneBody, nid: claim?.nid ?? payload.data.nid }), options)).catch((error) => {
             console.warn('[APNs] fanout failed:', (hasErrorMessage(error) ? error.message : undefined) ?? error);
           }),
