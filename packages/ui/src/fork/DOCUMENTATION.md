@@ -94,6 +94,9 @@ rebase onto a new release touches as few upstream lines as possible.
   owner replies (Inbox 5.10): which frames asked for which events, the
   `message-sent` event, and the `open-next` countdown and toast. The contract
   is in "The next thread after a reply" below.
+- `sessionTabs.ts`: which sessions have an open tab in this window, for the
+  Inbox (`session-tabs`, `tabs-changed`); the contract is in "Open tabs"
+  below.
 - `useSessionSearchSwitch.ts`: `mod+k l` (open session list) while the Inbox
   shows.
 - `ForkInboxPushSetting.tsx`: the "OC Inbox on iPhone" section of Settings ›
@@ -659,7 +662,7 @@ only when they are listed, and an older fork never lists them.
 - **`frame-events { events: string[] }`** (at most 10 names of 1 to 40
   characters) → `{ events: string[] }`: the names this fork will push to the
   asking frame from now on. Of the names asked for, it keeps those it knows
-  (`message-sent`) and drops the rest. Each request replaces
+  (`message-sent`, `tabs-changed`) and drops the rest. Each request replaces
   the frame's earlier list (`[]` stops them). The list belongs to the frame
   element, so a frame the host rebuilds (new version, revision or grants)
   starts with none: send it on every load, after `hello`. Nothing is pushed to
@@ -756,6 +759,55 @@ owner is doing, and taking the focus from it would lose their place. A dialog
 that opens during the countdown already cancelled it through the key or click
 that opened it; one that was there first, or opened by itself, means the
 owner is busy, so the fork answers `dialog` and does nothing.
+
+## Open tabs
+
+Closing a tab only removes the session from this window's tab list
+(`useSessionTabsStore`), so the Inbox kept showing a closed session on its
+folder card. The fork tells the Inbox which sessions have a tab here. Desktop
+only; it adds no upstream line.
+
+### Contract for the extension
+
+- **`session-tabs { sessionIds: string[] }`** (at most 2 000 ids of 1 to 256
+  characters) → `{ open: string[], closed: string[] }`. An id in neither list
+  is unknown, and the Inbox must treat it as it did before (show the session):
+  - **open**: the session is in this window's tab list for its folder (with
+    one strip for every folder, in that list);
+  - **closed**: that list exists and does not hold it. With one strip for
+    every folder this covers sessions never opened here, and a sub-agent's
+    session, which never gets a tab;
+  - **unknown**: tabs are off in Settings, or in VS Code; the tab list has not
+    loaded yet; with tabs per folder, this window has never shown the tab
+    strip of the session's folder (or dropped that folder's list, it keeps 40)
+    or does not hold the session, so its folder is unknown.
+
+  `hello` lists `session-tabs` on the desktop only; on the phone, which has no
+  tab strip, every session is unknown.
+- **Event `tabs-changed {}`**, to frames that asked for it with
+  `frame-events`: a tab opened, closed or moved, the strip switched between
+  one list and lists per folder, tabs were turned on or off, or the list
+  finished loading. Several changes in one tick make one event. Ask
+  `session-tabs` again then, and when the workspace records change (a folder's
+  list can become known when the owner opens a thread there).
+
+### Decisions
+
+#### Why a channel action and not a `tabOpen` field on the session records
+
+The Inbox reads the workspace through the SDK it ships (`@openchamber/sdk`
+2.9.0 from npm), whose snapshot schema is a set of `zod` objects that drop
+unknown keys. A new record field would reach the Inbox only after a change to
+upstream's SDK schema and protocol and an Inbox built against the fork's SDK.
+The channel needs neither, and no upstream line.
+
+#### Why unknown is a state of its own
+
+Tabs are per window and, with tabs per folder, per folder. A folder whose
+strip this window never showed has no list, and reading that as "closed"
+would hide every session there from an Inbox in a fresh window or on another
+device. Leaving such ids out of both lists keeps the Inbox's old behaviour
+where the fork cannot judge.
 
 ## Where a thread opens
 

@@ -1,6 +1,6 @@
 import { INBOX_FRAME_CHANNEL, inboxFrames } from './inboxFrames';
 
-const FRAME_EVENTS = ['message-sent'] as const;
+const FRAME_EVENTS = ['message-sent', 'tabs-changed'] as const;
 
 type FrameEvent = (typeof FRAME_EVENTS)[number];
 

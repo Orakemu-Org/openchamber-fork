@@ -16,8 +16,9 @@ import { INBOX_FRAME_CHANNEL, inboxFrameOf, isSidebarPaneFrame, sidebarPaneFrame
 import { usePhoneHomeStatusStore } from './phoneHomeStatus';
 import { listenToFrameEvents } from './frameEvents';
 import { cancelOpenNext, openNext, type OpenNextResult } from './openNext';
+import { sessionTabStates, watchSessionTabsForInbox, type SessionTabsReply } from './sessionTabs';
 
-const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events', 'frame-events', 'open-next', 'cancel-next'] as const;
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events', 'frame-events', 'open-next', 'cancel-next', 'session-tabs'] as const;
 
 type InboxFrameAction = (typeof INBOX_FRAME_ACTIONS)[number];
 
@@ -25,7 +26,7 @@ const KEY_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['return-focus',
 
 const PHONE_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['page-status', 'page-events']);
 
-const DESKTOP_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set([...KEY_ONLY_ACTIONS, 'frame-events', 'open-next', 'cancel-next']);
+const DESKTOP_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set([...KEY_ONLY_ACTIONS, 'frame-events', 'open-next', 'cancel-next', 'session-tabs']);
 
 type InboxFrameDevice = 'desktop' | 'phone';
 
@@ -69,6 +70,7 @@ export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
     }),
   }),
   z.strictObject({ ...envelope, action: z.literal('cancel-next') }),
+  z.strictObject({ ...envelope, action: z.literal('session-tabs'), payload: z.strictObject({ sessionIds: z.array(z.string().min(1).max(256)).max(2_000) }) }),
   z.strictObject({
     ...envelope,
     action: z.literal('open-draft'),
@@ -99,6 +101,7 @@ type InboxFrameResult =
   | { events: string[] }
   | OpenNextResult
   | { cancelled: boolean }
+  | SessionTabsReply
   | { skills: ListedSkill[]; mentions: string[] };
 
 export const inboxFrameHello = (device: InboxFrameDevice, pending: string[] = []) => {
@@ -187,6 +190,8 @@ const answer = async (request: InboxFrameRequest, device: InboxFrameDevice, fram
       return openNext(request.payload);
     case 'cancel-next':
       return { cancelled: cancelOpenNext('inbox') };
+    case 'session-tabs':
+      return sessionTabStates(request.payload.sessionIds);
     case 'switch-view':
       toggleSidebarView();
       return { done: true };
@@ -235,7 +240,9 @@ export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<
 
   React.useEffect(() => {
     if (!enabled || device !== 'desktop') return;
+    const stopWatchingTabs = watchSessionTabsForInbox();
     return () => {
+      stopWatchingTabs();
       cancelOpenNext('navigation');
     };
   }, [enabled, device]);
