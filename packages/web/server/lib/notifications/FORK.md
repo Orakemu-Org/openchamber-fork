@@ -324,6 +324,13 @@ writes only its key, keeps the others, creates the folder (700) and the file
   `ready-<sessionId>`, so a later one replaces the earlier one on every device,
   and upstream's 5 s cooldown drops an idle that follows the last notice
   closer than that.
+- One alert per run of sub-agents: once an idle with sub-agents running is
+  announced, later such idles of the session announce nothing for as long as
+  that notice is the session's open `ready-<sessionId>` tag, however far apart
+  they come. An idle with no sub-agents running ends it (its notice is
+  upstream's), and so does anything that clears the tag through upstream's
+  paths: the owner viewing the session or sending it a message. The state is in
+  memory, so after a server restart the next such idle announces once more.
 - A ready banner sent or still shown while sub-agents run survives the turn
   start their next result causes (`skipTurnStart`, one turn start per idle with
   sub-agents running). The notice of the idle after the last sub-agent is an
@@ -346,6 +353,15 @@ nothing to see. Marking the claim `skipTurnStart`, the flag upstream gives a
 shared page's answer for the turn it wakes, keeps one banner up until a later
 notice replaces it or the owner looks. Dropping the cooldown for these idles
 was rejected: the owner would get a new alert for every sub-agent result.
+
+### Why later idles while sub-agents run are held and not left to the cooldown
+
+Sub-agents report seconds or minutes apart, so most of the parent's idles come
+after upstream's 5 s cooldown has run out, and each made a new alerting push
+and banner. The fork remembers the claim it announced and holds back every
+later idle with sub-agents running while that claim is still the session's
+open tag. Tying it to the open tag lets upstream's own clearing (a view, a
+message from the owner) end it without a fork hook in those paths.
 
 ### Why its own settings file and not the APNs config
 
