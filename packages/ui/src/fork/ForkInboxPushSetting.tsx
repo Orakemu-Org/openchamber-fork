@@ -6,6 +6,8 @@ import { isVSCodeRuntime } from '@/lib/desktop';
 import { reportSettingsSaveState } from '@/lib/persistence';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
+import { ForkSubagentReadySetting } from './ForkSubagentReadySetting';
+
 const ROUTE = '/api/push/fork/while-desktop-visible';
 
 const stateSchema = z.object({ configured: z.boolean(), whileDesktopVisible: z.boolean() });
@@ -48,17 +50,20 @@ export const ForkInboxPushSetting: React.FC = () => {
     if (next) setState(next);
   };
 
-  if (!state?.configured) return null;
-
   return (
-    <SettingsSection title="OC Inbox on iPhone">
-      <SettingsCheckboxRow
-        checked={state.whileDesktopVisible}
-        disabled={saving}
-        onChange={(checked) => void save(checked)}
-        label="Send to OC Inbox while this window is in front"
-        description="Without this, OC Inbox gets pushes only while OpenChamber is in the background. The official OpenChamber app is not affected."
-      />
-    </SettingsSection>
+    <>
+      <ForkSubagentReadySetting />
+      {state?.configured ? (
+        <SettingsSection title="OC Inbox on iPhone">
+          <SettingsCheckboxRow
+            checked={state.whileDesktopVisible}
+            disabled={saving}
+            onChange={(checked) => void save(checked)}
+            label="Send to OC Inbox while this window is in front"
+            description="Without this, OC Inbox gets pushes only while OpenChamber is in the background. The official OpenChamber app is not affected."
+          />
+        </SettingsSection>
+      ) : null}
+    </>
   );
 };

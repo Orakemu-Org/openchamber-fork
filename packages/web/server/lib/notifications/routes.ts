@@ -1,6 +1,6 @@
 import { hasErrorMessage, isJsonObject, isString } from './inputs.js';
 import type { JsonValue, SseWriter } from './contracts.js';
-import type { UpdateSettingsFromDisk } from '../settings/settings-write-queue.js';
+import type { UpdateSettingsFromDisk } from '../settings/settings-write-queue.js'; import { registerSubagentReadyRouteFork } from './subagent-ready.fork.js';
 import type { createPushRuntime } from './push-runtime.js';
 import type { createSessionRuntime } from '../opencode/session-runtime.js';
 import type { IncomingHttpHeaders } from 'node:http'; import { registerWhileDesktopVisibleRouteFork } from './apns-while-visible.fork.js';
@@ -102,7 +102,7 @@ export const registerNotificationRoutes = (app: {
     isSessionStatusComplete,
     setPushInitialized,
     isLocalOnlyPushRequest,
-  } = dependencies; registerWhileDesktopVisibleRouteFork(app);
+  } = dependencies; registerWhileDesktopVisibleRouteFork(app); registerSubagentReadyRouteFork(app);
 
   const ensureSessionWatcher = async () => {
     if (!ensureGlobalWatcherStarted) {

@@ -26,6 +26,11 @@ New files only (no upstream conflicts possible):
 - `packages/web/server/lib/notifications/apns-while-visible.fork.ts` and its
   test: the setting that also sends the fork's iPhone app while a desktop window
   is in front, and its route; the toggle is `packages/ui/src/fork/ForkInboxPushSetting.tsx`.
+- `packages/web/server/lib/notifications/subagent-ready.fork.ts` and its test:
+  the setting that sends the "ready" notice when a turn ends while its
+  sub-agents still run (on by default, stored in
+  `~/.config/openchamber-inbox/settings.json`), and its route; the row is
+  `packages/ui/src/fork/ForkSubagentReadySetting.tsx`.
 - `fork/`: this file, `update.sh` and `install.sh`.
 
 Upstream files edited (these are where a rebase can conflict):
@@ -63,6 +68,7 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/web/server/lib/notifications/runtime.ts` | 2 lines, none added: the import on the `push-fanout.js` import line (13), and `setGetIsWindowFocused` wraps the desktop's focus check with `focusGateFork` (304) |
 | `packages/web/test/isolated-data-dir.ts` | 1 line, none added: each web test file gets its own `OPENCHAMBER_INBOX_APNS_CONFIG`, so no test reads the real fork config |
 | `packages/ui/src/components/sections/openchamber/NotificationSettings.tsx` | 2 lines: the `ForkInboxPushSetting` import on the `@/lib/utils` import line (8), and `<ForkInboxPushSetting />` after the background push section (603) |
+| `packages/web/server/lib/notifications/runtime.ts`, `routes.ts`, `packages/web/test/isolated-data-dir.ts` (sub-agent setting) | 3 more lines changed, none added: `holdsForSubagentsFork(…)` around `isPausedForSubagents` in the idle check (`runtime.ts` 587), `keepsThroughSubagentRunsFork(pushTags, claim)` after the ready claim (657), and the route's import on the `settings-write-queue.js` import line (`routes.ts` 3); the runtime import (`runtime.ts` 13), the route registration (`routes.ts` 105) and the test settings path sit on lines the iPhone setting already changed (`packages/web/server/lib/notifications/FORK.md`) |
 
 Upstream tests that fail on purpose and are not run by `update.sh`:
 `packages/electron/scripts/canary-build-config.test.mjs` (expects the official
@@ -108,6 +114,7 @@ conflict, so the smoke test below checks each of them:
 | `appLinks.ts` | `parseDeepLink` being the one reader of incoming app links |
 | `apns-while-visible.fork.ts` | see `packages/web/server/lib/notifications/FORK.md` (Ownership): the fanout's phone branch, push-tags' `clear` and pending badge count, the trigger runtime's focus check |
 | `ForkInboxPushSetting.tsx` | `SettingsSection`, `SettingsCheckboxRow`, `reportSettingsSaveState`, `runtimeFetch`; `NotificationSettings` being the Notifications page on every runtime |
+| `subagent-ready.fork.ts`, `ForkSubagentReadySetting.tsx` | see `packages/web/server/lib/notifications/FORK.md` (the sub-agent section): the idle check around `isPausedForSubagents`, the ready claim, `skipTurnStart` on turn starts; `SettingsCheckboxRow`'s `info` |
 | `ForkPhoneGuestPane.tsx` (New list) | `MOBILE_HEADER_BUTTON_CLASS` keeping `relative` (the 44 px hit area is its `::after`) |
 | `pushTopic.ts` | `@capacitor/app`'s `App.getInfo().id` being the bundle id; the server's `POST /api/push/apns-token` taking an optional `topic` (ignored by servers that do not know it) |
 | `ForkPhoneHomeButton.tsx` | `useComposerRows` building `mobileModelAgentRow` as the phone composer's bottom row with the agent button as its last item, the `home` icon |
@@ -264,6 +271,12 @@ Smoke test after each update (the original spike criteria):
       reaches OC Inbox on the iPhone and not the official app; opening that
       session on the Mac takes the banner off the phone. Unticked, the phone
       gets nothing while the window is in front.
+- [ ] Settings › Notifications shows "OpenChamber Inbox" with "Notify when a
+      turn ends while its sub-agents still run", ticked. An agent that starts
+      sub-agents and ends its turn with a message brings one banner (desktop
+      in the background, and the phone); the sub-agents' results leave it, and
+      the notice after the last one replaces it. Unticked, the only banner
+      comes after the last sub-agent.
 - [ ] On the phone's Inbox home, the bar shows New list (list icon with a
       plus) before New thread once the Inbox says it handles it; a tap creates
       a list.
