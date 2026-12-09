@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import { listWorktreeNames } from './inboxNames';
-import { INBOX_FRAME_CHANNEL, frameDeviceOffers, inboxFrameHello, inboxFrameMessageSchema, inboxFrameRequestSchema } from './inboxFrameChannel';
+import { INBOX_FRAME_CHANNEL } from './inboxFrames';
+import { frameDeviceOffers, inboxFrameHello, inboxFrameMessageSchema, inboxFrameRequestSchema } from './inboxFrameChannel';
 
 type PostedMessage = Record<string, string | number | boolean> | string | null;
 
@@ -71,17 +72,28 @@ describe('Inbox frame channel, version 2', () => {
   });
 
   test('hello names the version and every action', () => {
-    expect(inboxFrameHello('desktop')).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage'], pending: [], homeKey: 'mod+h' });
+    expect(inboxFrameHello('desktop')).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'frame-events', 'open-next', 'cancel-next'], pending: [], homeKey: 'mod+h' });
     expect(inboxFrameHello('desktop', ['new-thread']).pending).toEqual(['new-thread']);
   });
 
   test('a phone frame is offered no key-only action and no home key, and is refused the actions', () => {
     expect(inboxFrameHello('phone')).toEqual({ version: 2, actions: ['hello', 'list-skills', 'open-draft', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events'], pending: [], homeKey: null });
-    for (const action of ['return-focus', 'switch-view', 'new-thread'] as const) {
+    for (const action of ['return-focus', 'switch-view', 'new-thread', 'frame-events', 'open-next', 'cancel-next'] as const) {
       expect(frameDeviceOffers('phone', action)).toBe(false);
       expect(frameDeviceOffers('desktop', action)).toBe(true);
     }
     expect(frameDeviceOffers('phone', 'rename')).toBe(true);
+  });
+
+  test('reads open-next and frame-events with exactly their payloads', () => {
+    const next = { sessionId: 'ses_1', title: 'Tidy', left: 2, delayMs: 2_000 };
+    expect(request({ action: 'open-next', payload: next }).success).toBe(true);
+    expect(request({ action: 'open-next', payload: { ...next, delayMs: 60_000 } }).success).toBe(true);
+    expect(request({ action: 'open-next', payload: { ...next, title: ' ' } }).success).toBe(false);
+    expect(request({ action: 'open-next', payload: { ...next, left: 1.5 } }).success).toBe(false);
+    expect(request({ action: 'open-next', payload: { ...next, extra: true } }).success).toBe(false);
+    expect(request({ action: 'cancel-next' }).success).toBe(true);
+    expect(request({ action: 'frame-events', payload: { events: ['message-sent'] } }).success).toBe(true);
   });
 
   test('only a phone frame may report the page status for the phone\'s bar', () => {

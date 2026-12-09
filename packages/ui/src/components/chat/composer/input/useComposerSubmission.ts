@@ -66,7 +66,7 @@ import { collectInlineSkillMentions } from './composerMentionTokens';
 import { recordLinkedReferences } from './recordLinkedReferences';
 import { handleComposerSendFailure } from './handleComposerSendFailure';
 import { createComposerSubmitErrorMessage } from './createComposerSubmitErrorMessage';
-import { saveAttachmentsHeldForSend } from './saveAttachmentsHeldForSend';
+import { saveAttachmentsHeldForSend } from './saveAttachmentsHeldForSend'; import { composerSentFork } from '@/fork/ownerSent';
 
 type Dependencies = {
     i18n: Pick<ReturnType<typeof useI18n>, 't'>;
@@ -571,7 +571,7 @@ export function useComposerSubmission({
                         inputMode,
                         sendMessageOptions,
                     );
-                    if (currentSessionId) actionsNote?.commit(currentSessionId);
+                    if (currentSessionId) actionsNote?.commit(currentSessionId); composerSentFork({ sessionId: currentSessionId, btw: isBtwActive, queuedOnly });
                 } catch (error) {
                     restoreConsumedInput();
                     toast.error(getSubmitErrorMessage(error, t(command.errorToastKey)));
@@ -679,7 +679,7 @@ export function useComposerSubmission({
             inputMode,
             sendMessageOptions,
         );
-        void sendPromise.then(() => {
+        void sendPromise.then(() => { composerSentFork({ sessionId: currentSessionId, btw: isBtwActive, queuedOnly });
             if (deferredQuestions.length > 0 && getRuntimeKey() === submitRuntimeKey) {
                 void sessionActions.deferQuestionsAfterSend(deferredQuestions, sent);
             }

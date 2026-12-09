@@ -6,9 +6,9 @@ import { Window } from 'happy-dom';
 import { useUIStore } from '@/stores/useUIStore';
 
 import { useForkHomeStore } from './home';
-import { INBOX_FRAME_CHANNEL, useInboxFrameChannel } from './inboxFrameChannel';
+import { useInboxFrameChannel } from './inboxFrameChannel';
 import { ForkInboxPanelMark } from './ForkInboxPanelMark';
-import { homeFrame, inboxFrameOf } from './inboxFrames';
+import { homeFrame, INBOX_FRAME_CHANNEL, inboxFrameOf } from './inboxFrames';
 import { INBOX_GUEST_ID, INBOX_PANEL_MODE } from './inboxGuest';
 import { createNumberKeys, mountedInboxFrame } from './inboxNumbers';
 import { useForkSidebarViewStore } from './sidebarView';

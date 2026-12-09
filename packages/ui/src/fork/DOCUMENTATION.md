@@ -90,6 +90,10 @@ rebase onto a new release touches as few upstream lines as possible.
   `keysOwned.ts`: whether a popup, the selection toolbar or a suspended
   shortcut registry owns the keys (`keysOwnedElsewhere`), shared by the fork's
   keys, `←` and Escape-goes-home.
+- `frameEvents.ts`, `ownerSent.ts`, `openNext.ts`: the next thread after the
+  owner replies (Inbox 5.10): which frames asked for which events, the
+  `message-sent` event, and the `open-next` countdown and toast. The contract
+  is in "The next thread after a reply" below.
 - `useSessionSearchSwitch.ts`: `mod+k l` (open session list) while the Inbox
   shows.
 - `ForkInboxPushSetting.tsx`: the "OC Inbox on iPhone" section of Settings ›
@@ -121,6 +125,16 @@ Upstream hooks:
   `isAnyAutocompleteOpen` line, `leftToInboxFork(e, { text, hasContent, mode,
   popupOpen, mobile })` returns from the handler when it took the key; its
   import on the `composer/text` import line.
+- `components/chat/composer/input/useComposerSubmission.ts`: `composerSentFork`
+  after a send succeeded, on the `sendPromise.then` line and on the line after
+  a magic slash prompt's send; its import on the `saveAttachmentsHeldForSend`
+  import line.
+- `components/chat/usePermissionResponse.ts`: `ownerAnsweredFork(…, 'permission')`
+  after `respondToPermission` on the same line; its import on the
+  `permissionSummary` import line.
+- `sync/session-actions.ts`: `ownerAnsweredFork(…, "question")` after
+  `noteLocalFormReplied` in `replyToForm` and in `sendRecoveredFormAnswer`
+  (same lines); its import on the `session-selection` import line.
 - `components/layout/MainLayout.tsx`: the `ForkSidebarBody` import replaces the
   `SessionSidebar` import, and `<ForkSidebarBody …/>` replaces
   `<SessionSidebar …/>` inside `LeftSidebar`.
@@ -520,7 +534,9 @@ an Inbox frame by where it sits: inside a container only the fork's code draws
 around the Inbox's own frames. The rail's container is upstream's, so the fork
 wraps the panel there in `ForkInboxPanelMark` (one line, plus its import, in
 `ContextSurfacePanes.tsx` and `MobileWorkspaceDrawer.tsx`). The Inbox's hover
-cards are guest popovers portalled to the page body and get no channel.
+cards are SDK popovers that load the panel entry, portalled to the page body
+outside every mark: they get no channel, and they need none (they only show a
+card).
 
 ### Why stopping a run moved to Control-Option-X and not Escape
 
@@ -625,6 +641,121 @@ message box CodeMirror cancels its own bindings of the H key (macOS `Ctrl-H`,
 delete backward), so home would not open from the chat. The capture listener
 that takes over `mod+shift+n` takes the home key as well, before the editor
 sees it.
+
+## The next thread after a reply
+
+The Inbox (5.10, its setting off by default) can open the next thread that
+needs the owner after they reply. It chooses the thread; the fork tells it
+when the owner answered and runs the countdown, because a frame sees no key
+pressed in the app and the host's toast has no button with a callback.
+Desktop only.
+
+### Contract for the extension
+
+All messages use the channel's version 2 envelope. `hello` on the desktop
+lists `frame-events`, `open-next` and `cancel-next`; an Inbox asks for them
+only when they are listed, and an older fork never lists them.
+
+- **`frame-events { events: string[] }`** (at most 10 names of 1 to 40
+  characters) → `{ events: string[] }`: the names this fork will push to the
+  asking frame from now on. Of the names asked for, it keeps those it knows
+  (`message-sent`) and drops the rest. Each request replaces
+  the frame's earlier list (`[]` stops them). The list belongs to the frame
+  element, so a frame the host rebuilds (new version, revision or grants)
+  starts with none: send it on every load, after `hello`. Nothing is pushed to
+  a frame that did not ask, so an older Inbox sees nothing new.
+- **Event `message-sent { sessionId, kind }`**, `kind` `message`, `question`
+  or `permission`, posted to every desktop Inbox frame that asked (sidebar,
+  home, rail panel) right after the owner's answer reached the server:
+  - `message`: a send from the composer of an existing thread succeeded:
+    Enter, the Send button, steering a running turn, a voice send, a magic
+    slash prompt (`useComposerSubmission.ts:682` and `:574`). `sessionId` is
+    the thread's.
+  - `question`: the owner answered a question in the app: the question dock,
+    the question card, the web search consent (all through `replyToForm`,
+    `sync/session-actions.ts:2224`) or a recovered question's answer
+    (`sendRecoveredFormAnswer`, `:2313`).
+  - `permission`: the owner chose allow once, allow always or deny on a
+    permission card (`usePermissionResponse.ts:43`).
+
+  For a question or permission a sub-agent asked, `sessionId` is the
+  sub-agent's session: map it to its thread with `parentId` from the workspace
+  records.
+- **Never `message-sent`** for anything the owner did not just do in this
+  window. Every such path calls `sendMessage` or `respondToPermission` itself
+  and passes none of the call sites above:
+  - the first message of a new thread (a draft has no `currentSessionId`),
+    `/btw` side questions, a message queued while the agent works and Send now
+    on it (`queuedOnly`), and the queue's own replay
+    (`hooks/useQueuedMessageAutoSend.ts:109`);
+  - extension and lead first messages (`lib/guests/start-session.ts:154`),
+    sessions a service starts and scheduled tasks (the server, never the UI's
+    composer), plan, todo and workflow sends (`components/views/PlanView.tsx:688`,
+    `components/session/project-context/useProjectTodoSend.ts:155`,
+    `lib/workflows/newWorkflow.ts:60`);
+  - permissions accepted automatically (the server's
+    `lib/permission-auto-accept/`, VS Code's
+    `sync/vscode-permission-auto-accept.ts:134`) and answers from the desktop
+    tray menu (`hooks/useTraySync.ts:671`), where the owner is not in the app;
+  - retries: OpenCode retries on its own (a session status), and a composer
+    send that failed goes back into the composer and emits nothing; sending
+    it again is a new send;
+  - a dismissed question (`cancelForm`), which answers nothing.
+- **`open-next { sessionId, title, left, delayMs }`**: `sessionId` 1 to 256
+  characters, `title` 1 to 200 after trimming, `left` an integer 0 to 10 000,
+  `delayMs` a number. The answer comes when the countdown settles:
+  `{ outcome: 'opened' }` or `{ outcome: 'cancelled', reason }`, `reason`
+  one of `stay`, `key`, `input`, `click`, `navigation`, `replaced`, `inbox`,
+  `dialog`, `unavailable`. The fork:
+  - waits `delayMs` clamped to 500 to 5 000 ms, showing the toast
+    "Next: <title> · <left> need you" (the count left out when `left` is 0)
+    with a Stay button and the app's countdown ring;
+  - cancels on any key pressed in the app window (`key`), input anywhere in
+    it, such as dictation or a paste from the menu (`input`), a press outside
+    the toast (`click`), a thread or draft opening, home, another page,
+    Settings or the palette opening or closing (`navigation`), Stay or the
+    toast's close (`stay`), `cancel-next` (`inbox`), and a newer `open-next`
+    (`replaced`: one countdown at a time, the newer one runs);
+  - holds the countdown while the pointer rests on the toast;
+  - answers `dialog` at once, and at the end, while a modal or portalled
+    popup owns the keys, and `unavailable` when this window holds no such
+    session;
+  - then opens the thread (home and other pages close) and puts the keyboard
+    in its message box.
+- **`cancel-next`** → `{ cancelled: boolean }` (whether a countdown was
+  running). Keys and clicks inside an Inbox frame never reach the app window,
+  so the Inbox sends this when the owner presses a key or clicks in one of its
+  frames during the countdown.
+- On the phone none of these are offered: its `hello` lists none of them and
+  requests answer `NOT_SUPPORTED`. The phone would need `message-sent` from
+  its composer to the drawer's and home's frames (the drawer's frame exists
+  only after the drawer first showed the Inbox, home's only while home is
+  open), a toast placed above the composer and the keyboard, cancellation by a
+  tap or a scroll since there are no keys, and an open that closes the drawer.
+
+### Decisions
+
+#### Why `message-sent` is raised at the owner's call sites and not in `sendMessage`
+
+`sendMessage` and `respondToPermission` are also how queued replays,
+extensions, workflows and the VS Code auto-accept send, and they carry no
+author. The UI call sites the owner's gestures go through are few and carry
+what tells a reply apart (an existing thread, not `/btw`, not queued), so the
+event is raised there, each on an existing line.
+
+#### Why the countdown is the fork's and not the Inbox's toast
+
+The host's toast takes no action button and reports nothing back, and the
+frame never sees a key pressed in the chat. The fork's toast, listeners and
+answer let the Inbox keep only the choice of the thread and its setting.
+
+#### Why a modal at the start or the end cancels and does not open quietly
+
+Opening a thread under a dialog would change what sits behind the thing the
+owner is doing, and taking the focus from it would lose their place. A dialog
+that opens during the countdown already cancelled it through the key or click
+that opened it; one that was there first, or opened by itself, means the
+owner is busy, so the fork answers `dialog` and does nothing.
 
 ## Where a thread opens
 

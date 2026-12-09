@@ -2,7 +2,7 @@ import React from 'react';
 import type { PermissionReply, PermissionRequest } from '@/types/permission';
 import { useChatColumnActions } from './chatColumnSession';
 import * as sessionActions from '@/sync/session-actions';
-import { canSavePermission } from './permissionSummary';
+import { canSavePermission } from './permissionSummary'; import { ownerAnsweredFork } from '@/fork/ownerSent';
 import { eventMatchesShortcut, getEffectiveShortcutCombo, type ShortcutActionId } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
 
@@ -40,7 +40,7 @@ export const usePermissionResponse = (
   const respond = React.useCallback(async (response: PermissionReply) => {
     setIsResponding(true);
     try {
-      await respondToPermission(permission.sessionID, permission.id, response);
+      await respondToPermission(permission.sessionID, permission.id, response); ownerAnsweredFork(permission.sessionID, 'permission');
       setHasResponded(true);
       onResponse?.(response);
     } catch (error) {

@@ -72,6 +72,9 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/web/server/lib/guests/service-host-api.ts` | `sessions.start` links `link` to the created session through `session.link`; a failed link answers `linked: false` and keeps the session |
 | `packages/ui/src/lib/shortcuts/config.ts` | `abort_run` (stop the running agent) is `ctrl+alt+x` instead of `escape` |
 | `packages/ui/src/components/chat/composer/input/createComposerKeyHandler.ts` | 2 lines, none added: `leftToInboxFork(...)` on the `isAnyAutocompleteOpen` line, which returns when it took `←`, and its import on the `composer/text` import line |
+| `packages/ui/src/components/chat/composer/input/useComposerSubmission.ts` | 3 lines, none added: `composerSentFork(…)` on the `sendPromise.then` line and after a magic prompt's send, and its import on the `saveAttachmentsHeldForSend` import line |
+| `packages/ui/src/components/chat/usePermissionResponse.ts` | 2 lines, none added: `ownerAnsweredFork(…, 'permission')` after `respondToPermission`, and its import |
+| `packages/ui/src/sync/session-actions.ts` | 3 lines, none added: `ownerAnsweredFork(…, "question")` after `noteLocalFormReplied` in `replyToForm` and `sendRecoveredFormAnswer`, and its import on the `session-selection` import line |
 | `packages/ui/src/hooks/useComposerAbortEscape.ts` | stops on one press of the `abort_run` key from anywhere in the window, instead of a double Escape in the composer |
 | `packages/ui/src/hooks/useKeyboardShortcuts.ts` | 4 lines: the registry's `abort_run` handler goes, so one press stops once |
 | `packages/ui/src/components/chat/composer/ui/ComposerActionButtons.tsx` | 1 line: the Stop tooltip names the key once |
@@ -143,6 +146,8 @@ conflict, so the smoke test below checks each of them:
 | the `sessions.start` patch | `control.execute('session.create')` accepting `lead`, `worktree`, `branch`, `folder` and refusing `lead` with `ownWork`; `control.execute('session.link', { sessionId, directory, link })`; `GUEST_ATTACH_URL_MAX`, `GUEST_ATTACH_TITLE_MAX`, `isHttpsUrl` |
 | the stop-key patch | `useComposerAbortEscape` being the only Escape-to-stop path (wired in `useKeyboardShortcuts` and `useMiniChatKeyboardShortcuts`); `stopCurrentOperation`; the `chat.chatInput.actions.stopGeneratingAria` string |
 | `composerLeft.ts` | `createComposerKeyHandler` seeing every composer key before CodeMirror's keymap (the composer's `Prec.highest` intercept), with the draft text, `getCurrentInputSnapshot().hasContent` (attachments and inline drafts), `inputMode`, `isBtwActive`, `openAutocomplete` and `isMobile`; the main column carrying `data-chat-column="main"` and pinned ones `"pinned"` |
+| `ownerSent.ts` | the composer's successful sends resolving `sendMessage`'s promise in `useComposerSubmission` (failures go to `handleComposerSendFailure`), `replyToForm` and `sendRecoveredFormAnswer` being reached only from the question UI, `usePermissionResponse` being the permission cards' only path, and programmatic senders calling `sendMessage` or `respondToPermission` directly |
+| `openNext.ts` | the app's `toast` (sonner) with `action`, `onDismiss` and the `oc-toast-timed` ring, `openGuestSession`, `useComposerFocus` and `focusChatInput` for the message box after a switch, `onNextFrame`, `useSessionUIStore.currentSessionId` and `newSessionDraft.open`, `useUIStore` `openGuestPageId`, `isSettingsDialogOpen` and `isCommandPaletteOpen` |
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
 | `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
 | `forkFocus.ts` | `focusChatInput` (the chat's message box), `useUIStore.setSidebarOpen` |
@@ -325,6 +330,11 @@ Smoke test after each update (the original spike criteria):
       last read", the jump-to-latest arrow showing. Half-read a long answer
       and come back: it opens where you stopped, two lines of what you read
       above. A thread with nothing new opens as before.
+- [ ] With the Inbox's "open the next thread" setting on (Inbox 5.10), reply
+      in a thread that needs you: a toast "Next: <title> · <n> need you"
+      counts down and the next thread opens with the message box focused.
+      A key, typing, a click elsewhere, opening another thread or Stay
+      cancels it; so does a key pressed inside the Inbox.
 - [ ] A finished thread opened from the Inbox stays in Needs you as "To handle";
       ⌃⌥D in its chat marks it handled (toast), as do `x` and the card menu.
 - [ ] With pushes to OC Inbox set up, Settings › Notifications shows "OC Inbox

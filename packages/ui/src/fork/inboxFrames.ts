@@ -1,3 +1,5 @@
+export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
+
 const SIDEBAR_PANE = '[data-fork-inbox-pane]';
 const HOME = '[data-fork-home]';
 const INBOX_SCOPES = `${SIDEBAR_PANE}, ${HOME}, [data-fork-phone-home], [data-fork-inbox-panel]`;
@@ -23,3 +25,5 @@ export const isSidebarPaneFrame = (frame: HTMLIFrameElement): boolean => frame.c
 export const sidebarPaneFrame = (): HTMLIFrameElement | null => framesIn(SIDEBAR_PANE)[0] ?? null;
 
 export const homeFrame = (): HTMLIFrameElement | null => framesIn(HOME)[0] ?? null;
+
+export const inboxFrames = (): HTMLIFrameElement[] => framesIn(INBOX_SCOPES);
