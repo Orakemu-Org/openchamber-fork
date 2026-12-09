@@ -1,6 +1,7 @@
 import { focusChatInput } from '@/components/chat/composer/editor/dom';
 import { useUIStore } from '@/stores/useUIStore';
 
+import { noteInboxFocusRequest, type InboxFocusedBy } from './inboxFocused';
 import { useForkSidebarViewStore } from './sidebarView';
 
 export const openSidebar = () => {
@@ -13,9 +14,10 @@ export const returnKeyboardToChat = () => {
   focusChatInput();
 };
 
-export const focusSidebarInbox = () => {
+export const focusSidebarInbox = (by: InboxFocusedBy) => {
   openSidebar();
   useForkSidebarViewStore.getState().requestFrameFocus();
+  noteInboxFocusRequest(by);
 };
 
 export const toggleSidebarView = () => {

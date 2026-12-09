@@ -1,6 +1,6 @@
 import { INBOX_FRAME_CHANNEL, inboxFrames } from './inboxFrames';
 
-const FRAME_EVENTS = ['message-sent', 'tabs-changed'] as const;
+const FRAME_EVENTS = ['message-sent', 'tabs-changed', 'inbox-focused'] as const;
 
 type FrameEvent = (typeof FRAME_EVENTS)[number];
 
@@ -14,12 +14,14 @@ export const listenToFrameEvents = (frame: HTMLIFrameElement, names: readonly st
   return events;
 };
 
-export const postFrameEvent = (event: FrameEvent, payload: Record<string, string>): number => {
-  let posted = 0;
-  for (const frame of inboxFrames()) {
-    if (!listening.get(frame)?.has(event)) continue;
-    frame.contentWindow?.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, event, payload }, '*');
-    posted += 1;
-  }
-  return posted;
+type FramePayload = Record<string, string | null>;
+
+export const postFrameEventTo = (frame: HTMLIFrameElement, event: FrameEvent, payload: FramePayload): boolean => {
+  if (!listening.get(frame)?.has(event) || !frame.contentWindow) return false;
+  frame.contentWindow.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, event, payload }, '*');
+  return true;
 };
+
+export const postFrameEvent = (event: FrameEvent, payload: FramePayload): number => (
+  inboxFrames().filter((frame) => postFrameEventTo(frame, event, payload)).length
+);

@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { announceInboxFocus } from './inboxFocused';
 import { useForkSidebarViewStore } from './sidebarView';
 
 export const useInboxFrameFocus = (enabled: boolean, paneRef: React.RefObject<HTMLElement | null>) => {
@@ -22,6 +23,7 @@ export const useInboxFrameFocus = (enabled: boolean, paneRef: React.RefObject<HT
       handledRef.current = request;
       loadedFrame = frame;
       frame.addEventListener('load', refocusAfterLoad, { once: true });
+      announceInboxFocus(frame);
       frame.focus();
       return true;
     };

@@ -30,6 +30,6 @@ export const leftToInboxFork = (event: KeyboardEvent, composer: ComposerAtKeydow
   if (!inboxShownInSidebar() || keysOwnedElsewhere()) return false;
   event.preventDefault();
   event.stopPropagation();
-  focusSidebarInbox();
+  focusSidebarInbox('composer-arrow');
   return true;
 };
