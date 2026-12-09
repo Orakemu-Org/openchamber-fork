@@ -23,6 +23,9 @@ New files only (no upstream conflicts possible):
 - `packages/web/server/lib/notifications/apns-split.fork.ts`, its test and
   `FORK.md`: pushes to the fork's iPhone app through your own APNs key, beside
   the relay.
+- `packages/web/server/lib/notifications/apns-while-visible.fork.ts` and its
+  test: the setting that also sends the fork's iPhone app while a desktop window
+  is in front, and its route; the toggle is `packages/ui/src/fork/ForkInboxPushSetting.tsx`.
 - `fork/`: this file, `update.sh` and `install.sh`.
 
 Upstream files edited (these are where a rebase can conflict):
@@ -54,7 +57,12 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/components/chat/composer/input/useComposerRows.tsx` | 1 import line, and `ForkPhoneHomeSlot` wrapping the agent button at the end of the phone's model row (same lines) |
 | `packages/web/server/runtime.ts` | 2 lines, none added: `createApnsSplitFork` imported on the `registerNotificationRoutes` import line (134), and `apnsRuntime` created through `createApnsSplitFork(createApnsRuntime, {…})` (635) |
 | `packages/web/server/lib/notifications/apns-runtime.ts` | 3 lines, none added: the optional dependency `directConfigFork` (79); with it the APNs config comes from it alone (372) and the relay is off (520) |
-| `packages/web/server/lib/notifications/routes.ts` | 2 lines: `topic?: JsonValue` on `addOrUpdateApnsToken` (38), and `POST /api/push/apns-token` passes `body.topic` (228) |
+| `packages/web/server/lib/notifications/routes.ts` | 2 lines: `topic?: JsonValue` on `addOrUpdateApnsToken` (38), and `POST /api/push/apns-token` passes `body.topic` (228); 2 more, none added: the import of `registerWhileDesktopVisibleRouteFork` on the `node:http` import line (6) and its call on the `} = dependencies;` line (105) |
+| `packages/web/server/lib/notifications/push-fanout.ts` | 2 lines, none added: the import on the `push-seal.js` import line (9), and the phone branch skipped while a desktop client is visible calls `sendWhileDesktopVisibleFork` (117) |
+| `packages/web/server/lib/notifications/push-tags.ts` | 2 lines, none added: the import on the `inputs.js` import line (3), and `settleWhileDesktopVisibleFork(…)` after `persist();` in `clear` (209) |
+| `packages/web/server/lib/notifications/runtime.ts` | 2 lines, none added: the import on the `push-fanout.js` import line (13), and `setGetIsWindowFocused` wraps the desktop's focus check with `focusGateFork` (304) |
+| `packages/web/test/isolated-data-dir.ts` | 1 line, none added: each web test file gets its own `OPENCHAMBER_INBOX_APNS_CONFIG`, so no test reads the real fork config |
+| `packages/ui/src/components/sections/openchamber/NotificationSettings.tsx` | 2 lines: the `ForkInboxPushSetting` import on the `@/lib/i18n` import line (12), and `<ForkInboxPushSetting />` after the background push section (603) |
 
 Upstream tests that fail on purpose and are not run by `update.sh`:
 `packages/electron/scripts/canary-build-config.test.mjs` (expects the official
@@ -98,6 +106,8 @@ conflict, so the smoke test below checks each of them:
 | `useForkPhoneShell.ts` | one `MobileSessionsSheet` being mounted at all times while connected (the phone's drawer, or the tablet's sidebar even when hidden), which mounts it through `ForkPhoneSidebarBody`; `document.visibilitychange` firing when the app returns to the foreground; `getRuntimeKey` naming the connection |
 | `ForkPhoneSidebar.tsx` | `MobileSessionsSheet`'s `surfaceContent` (search, empty state, list) being one block above the footer, the drawer's `close` callback, `GuestIcon` and `guestPackageIconSrc`, `PluginPane` with `INBOX_PANEL_MODE` |
 | `appLinks.ts` | `parseDeepLink` being the one reader of incoming app links |
+| `apns-while-visible.fork.ts` | see `packages/web/server/lib/notifications/FORK.md` (Ownership): the fanout's phone branch, push-tags' `clear` and pending badge count, the trigger runtime's focus check |
+| `ForkInboxPushSetting.tsx` | `SettingsSection`, `SettingsCheckboxRow`, `reportSettingsSaveState`, `runtimeFetch`; `NotificationSettings` being the Notifications page on every runtime |
 | `pushTopic.ts` | `@capacitor/app`'s `App.getInfo().id` being the bundle id; the server's `POST /api/push/apns-token` taking an optional `topic` (ignored by servers that do not know it) |
 | `ForkPhoneHomeButton.tsx` | `useComposerRows` building `mobileModelAgentRow` as the phone composer's bottom row with the agent button as its last item, the `home` icon |
 | `ForkGuestPage.tsx` | `MainLayout` rendering extension pages in `main` only through it, with `guestPage` and `useGuestPages()`; `PluginPane` with `mode`, `surface="page"`, `item` and `onDismiss`; `guestPaneVisibility` hiding a pane with `opacity-0 pointer-events-none` and `inert`; Chromium blurring a focused frame when an ancestor turns inert |
@@ -248,6 +258,11 @@ Smoke test after each update (the original spike criteria):
       (sidebar on Sessions, not home), ⌘1…⌘9 switch session tabs as upstream.
 - [ ] A finished thread opened from the Inbox stays in Needs you as "To handle";
       ⌃⌥D in its chat marks it handled (toast), as do `x` and the card menu.
+- [ ] With pushes to OC Inbox set up, Settings › Notifications shows "OC Inbox
+      on iPhone". With its box ticked and this window in front, a finished turn
+      reaches OC Inbox on the iPhone and not the official app; opening that
+      session on the Mac takes the banner off the phone. Unticked, the phone
+      gets nothing while the window is in front.
 - [ ] Light and dark themes both look right.
 
 Roll back: the quickest way is the official app (below). To get an older fork
@@ -434,8 +449,10 @@ files, the app icon and nine Swift files. That is expected; never stage them.
   `teamId`, `bundleId` (`<BUNDLE_PREFIX>.OpenChamberInbox`) and `p8Path`. No
   environment variable is needed: `OPENCHAMBER_PUSH_RELAY_DISABLED` would cut
   the official app off the relay. The fork's phone gets pushes only while the
-  fork's desktop app runs, and no phone gets one while a desktop window is
-  visible. Setup, what a push sends to Apple, and the code:
+  fork's desktop app runs, and no phone gets one while a window of the desktop
+  app has the focus, unless Settings › Notifications › "Send to OC Inbox while
+  this window is in front" is on (shown once the config works); the official
+  app keeps that rule either way. Setup, what a push sends to Apple, and the code:
   `packages/web/server/lib/notifications/FORK.md`. Without it the app works
   without notifications.
 - **`openchamber://` links from outside the app**, such as a pairing QR code
