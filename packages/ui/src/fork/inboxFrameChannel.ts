@@ -12,12 +12,12 @@ import { useForkSidebarViewStore } from './sidebarView';
 import { availableSkillsFor, skillMentionsIn } from './guestSkills';
 import { NameError, renameSession, renameWorktreeTask, worktreeNames } from './inboxNames';
 import { readUsage, type UsageReply } from './inboxUsage';
-import { inboxFrameOf, isSidebarPaneFrame, sidebarPaneFrame } from './inboxFrames';
+import { INBOX_FRAME_CHANNEL, inboxFrameOf, isSidebarPaneFrame, sidebarPaneFrame } from './inboxFrames';
 import { usePhoneHomeStatusStore } from './phoneHomeStatus';
+import { listenToFrameEvents } from './frameEvents';
+import { cancelOpenNext, openNext, type OpenNextResult } from './openNext';
 
-export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
-
-const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events'] as const;
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events', 'frame-events', 'open-next', 'cancel-next'] as const;
 
 type InboxFrameAction = (typeof INBOX_FRAME_ACTIONS)[number];
 
@@ -25,10 +25,12 @@ const KEY_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['return-focus',
 
 const PHONE_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['page-status', 'page-events']);
 
+const DESKTOP_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set([...KEY_ONLY_ACTIONS, 'frame-events', 'open-next', 'cancel-next']);
+
 type InboxFrameDevice = 'desktop' | 'phone';
 
 export const frameDeviceOffers = (device: InboxFrameDevice, action: InboxFrameAction) => (
-  device === 'desktop' ? !PHONE_ONLY_ACTIONS.has(action) : !KEY_ONLY_ACTIONS.has(action)
+  device === 'desktop' ? !PHONE_ONLY_ACTIONS.has(action) : !DESKTOP_ONLY_ACTIONS.has(action)
 );
 
 export const inboxFrameMessageSchema = z.strictObject({
@@ -55,6 +57,18 @@ export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...envelope, action: z.literal('home-settings'), payload: z.strictObject({ set: homeSettingsPatchSchema.optional() }) }),
   z.strictObject({ ...envelope, action: z.literal('page-status'), payload: z.strictObject({ text: z.string().trim().min(1).max(60), attention: z.boolean() }) }),
   z.strictObject({ ...envelope, action: z.literal('page-events'), payload: z.strictObject({ events: z.array(z.string().min(1).max(40)).max(10) }) }),
+  z.strictObject({ ...envelope, action: z.literal('frame-events'), payload: z.strictObject({ events: z.array(z.string().min(1).max(40)).max(10) }) }),
+  z.strictObject({
+    ...envelope,
+    action: z.literal('open-next'),
+    payload: z.strictObject({
+      sessionId: z.string().min(1).max(256),
+      title: z.string().trim().min(1).max(200),
+      left: z.number().int().min(0).max(10_000),
+      delayMs: z.number().finite(),
+    }),
+  }),
+  z.strictObject({ ...envelope, action: z.literal('cancel-next') }),
   z.strictObject({
     ...envelope,
     action: z.literal('open-draft'),
@@ -82,6 +96,9 @@ type InboxFrameResult =
   | ReturnType<typeof worktreeNames>
   | UsageReply
   | { settings: HomeSettings }
+  | { events: string[] }
+  | OpenNextResult
+  | { cancelled: boolean }
   | { skills: ListedSkill[]; mentions: string[] };
 
 export const inboxFrameHello = (device: InboxFrameDevice, pending: string[] = []) => {
@@ -122,11 +139,11 @@ const openDraft = async (projectId: string, worktree: boolean, device: InboxFram
   if (device === 'desktop') returnKeyboardToChat();
 };
 
-const answer = async (request: InboxFrameRequest, device: InboxFrameDevice, fromSidebarPane: boolean): Promise<InboxFrameResult> => {
+const answer = async (request: InboxFrameRequest, device: InboxFrameDevice, frame: HTMLIFrameElement): Promise<InboxFrameResult> => {
   if (!frameDeviceOffers(device, request.action)) throw new ChannelError('NOT_SUPPORTED', 'This device has no such action.');
   switch (request.action) {
     case 'hello': {
-      const pending = device === 'desktop' && fromSidebarPane ? useForkSidebarViewStore.getState().takeFrameEvent(Date.now()) : null;
+      const pending = device === 'desktop' && isSidebarPaneFrame(frame) ? useForkSidebarViewStore.getState().takeFrameEvent(Date.now()) : null;
       return inboxFrameHello(device, pending ? [pending.name] : []);
     }
     case 'new-thread':
@@ -164,6 +181,12 @@ const answer = async (request: InboxFrameRequest, device: InboxFrameDevice, from
     case 'page-events':
       usePhoneHomeStatusStore.setState({ barEvents: request.payload.events });
       return { done: true };
+    case 'frame-events':
+      return { events: listenToFrameEvents(frame, request.payload.events) };
+    case 'open-next':
+      return openNext(request.payload);
+    case 'cancel-next':
+      return { cancelled: cancelOpenNext('inbox') };
     case 'switch-view':
       toggleSidebarView();
       return { done: true };
@@ -182,7 +205,7 @@ const answerFrame = async (frame: HTMLIFrameElement, request: InboxFrameRequest,
   const target = frame.contentWindow;
   if (!target) return;
   try {
-    const result = await answer(request, device, isSidebarPaneFrame(frame));
+    const result = await answer(request, device, frame);
     target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, replyTo: request.id, ok: true, result }, '*');
   } catch (error) {
     const known = error instanceof ChannelError || error instanceof NameError ? error : new ChannelError('FAILED', 'The request failed.');
@@ -208,6 +231,13 @@ export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
+  }, [enabled, device]);
+
+  React.useEffect(() => {
+    if (!enabled || device !== 'desktop') return;
+    return () => {
+      cancelOpenNext('navigation');
+    };
   }, [enabled, device]);
 
   const frameEvent = useForkSidebarViewStore((state) => state.frameEvent);

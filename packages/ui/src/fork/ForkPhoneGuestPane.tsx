@@ -7,7 +7,7 @@ import { MOBILE_HEADER_BUTTON_CLASS } from '@/components/ui/mobileHeader';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 
 import { threadToReturnTo, toggleHome } from './home';
-import { INBOX_FRAME_CHANNEL } from './inboxFrameChannel';
+import { INBOX_FRAME_CHANNEL } from './inboxFrames';
 import { INBOX_PANEL_MODE } from './inboxGuest';
 import { usePhoneHomeStatusStore } from './phoneHomeStatus';
 

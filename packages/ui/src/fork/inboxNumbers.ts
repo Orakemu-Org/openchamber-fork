@@ -3,8 +3,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { isMacOS } from '@/lib/utils';
 
 import { isHomeOpen } from './home';
-import { INBOX_FRAME_CHANNEL } from './inboxFrameChannel';
-import { homeFrame, sidebarPaneFrame } from './inboxFrames';
+import { homeFrame, INBOX_FRAME_CHANNEL, sidebarPaneFrame } from './inboxFrames';
 import { useForkSidebarViewStore } from './sidebarView';
 
 export const NUMBER_PREFIX = { combo: 'mod', upstreamAction: 'switch_session_tab' } as const;

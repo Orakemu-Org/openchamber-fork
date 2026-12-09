@@ -25,7 +25,7 @@ import {
   useRecoverableQuestionsStore,
   type RecoveredQuestion,
 } from "./recoverable-questions"
-import { isSessionModelChosen, resolveCheckedSendSelection, resolveSendSelection } from "./session-selection"
+import { isSessionModelChosen, resolveCheckedSendSelection, resolveSendSelection } from "./session-selection"; import { ownerAnsweredFork } from "@/fork/ownerSent"
 import { useInputStore } from "./input-store"
 import type { ChildStoreManager } from "./child-store"
 import { computeSubtreeIds } from "./scoped-blocking-requests"
@@ -2221,7 +2221,7 @@ export async function replyToForm(
     if (!isCurrentRuntime()) return
     settleSelection()
     removeFormRequestFromChildStores(sessionId, formId)
-    noteLocalFormReplied(sessionId, formId)
+    noteLocalFormReplied(sessionId, formId); ownerAnsweredFork(sessionId, "question")
   } catch (error) {
     if (isCurrentRuntime() && isFormRequestNotFoundError(error)) {
       removeFormRequestFromChildStores(sessionId, formId)
@@ -2310,7 +2310,7 @@ export async function sendRecoveredFormAnswer(question: RecoveredQuestion, text:
         metadata: deferred ? deferredAnswerMetadata(question.form.id) : undefined, keepSessionModel: true,
       },
     )
-    if (isCurrentRuntime()) noteLocalFormReplied(question.sessionID, question.form.id)
+    if (isCurrentRuntime()) { noteLocalFormReplied(question.sessionID, question.form.id); ownerAnsweredFork(question.sessionID, "question") }
   })
 }
 
