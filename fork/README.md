@@ -333,6 +333,10 @@ Smoke test after each update (the original spike criteria):
       last read", the jump-to-latest arrow showing. Half-read a long answer
       and come back: it opens where you stopped, two lines of what you read
       above. A thread with nothing new opens as before.
+- [ ] Scroll up in a thread, then open that same thread from the Inbox (`→`,
+      `Enter`, a click on its card, `⌘1`): nothing moves, also after the
+      keyboard comes back to the message box. Opening another thread from the
+      Inbox lands where opening it from the sidebar does.
 - [ ] With the Inbox's "open the next thread" setting on (Inbox 5.10), reply
       in a thread that needs you: a notice "Opening <title> in 2 s" right
       above the message box (above a question or permission card when one

@@ -10,6 +10,7 @@ import type { Session } from '@/lib/opencode/model';
 import { releaseMessageFocusOutside, requestGuestSessionFocus, requestMessageFocus } from '@/lib/router/messageFocus';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 
+import { returnKeyboardToChat } from './forkFocus';
 import { READ_OVERLAP_PX, UNSEEN_CONTEXT_PX } from './readPosition';
 
 // The chat's own scroll hook, as a column mounts it, with a transcript of
@@ -182,12 +183,75 @@ describe('a thread with nothing new', () => {
         rememberSessionScrollPosition(KEY, null);
     });
 
-    test('an Inbox open still goes to the end', async () => {
+    test('an Inbox open keeps the remembered position too, as a sidebar open does', async () => {
+        remember({ seen: { messageId: 'a3', created: 301 } });
+        rememberSessionScrollPosition(KEY, { messageId: 'a2', offsetTop: -40 });
+        requestGuestSessionFocus(SESSION);
+        await open();
+        expect(anchors[0]).toEqual({ messageId: 'a2', offsetTop: -40 });
+        expect(endWrites).toBe(0);
+        rememberSessionScrollPosition(KEY, null);
+    });
+
+    test('an Inbox open with nothing remembered opens at the end, as a sidebar open does', async () => {
         remember({ seen: { messageId: 'a3', created: 301 } });
         requestGuestSessionFocus(SESSION);
         await open();
         expect(anchors).toEqual([]);
-        expect(endWrites).toBeGreaterThan(0);
+        expect(node.scrollTop).toBe(scrollHeight - 500);
+    });
+});
+
+describe('the Inbox opening the thread that is already open, then handing the keyboard back', () => {
+    const reopenFromInbox = async () => {
+        const input = document.createElement('div');
+        input.setAttribute('data-chat-input', 'true');
+        const editor = document.createElement('div');
+        editor.className = 'cm-content';
+        editor.tabIndex = 0;
+        input.append(editor);
+        document.body.append(input);
+        act(() => requestGuestSessionFocus(SESSION));
+        await frame();
+        act(() => returnKeyboardToChat());
+        await frame();
+        expect(document.activeElement).toBe(editor);
+    };
+
+    test('moves nothing, where the owner had scrolled to', async () => {
+        remember({ seen: { messageId: 'a3', created: 301 } });
+        await open();
+        node.scrollTop = 1234;
+        endWrites = 0;
+        anchors = [];
+        await reopenFromInbox();
+        expect(node.scrollTop).toBe(1234);
+        expect(endWrites).toBe(0);
+        expect(anchors).toEqual([]);
+    });
+
+    test('moves nothing either when it opened at the first unseen message', async () => {
+        remember({ seen: { messageId: 'a1', created: 101 } });
+        await open();
+        expect(node.scrollTop).toBe(700);
+        endWrites = 0;
+        anchors = [];
+        await frame();
+        await frame();
+        const settling = anchors.length;
+        await reopenFromInbox();
+        expect(node.scrollTop).toBe(700);
+        expect(endWrites).toBe(0);
+        expect(anchors.slice(settling).every((anchor) => anchor.messageId === 'p2')).toBe(true);
+    });
+
+    test('a link to a message in it still goes to that message', async () => {
+        remember({ seen: { messageId: 'a3', created: 301 } });
+        await open();
+        anchors = [];
+        act(() => requestGuestSessionFocus(SESSION, 'a1'));
+        await frame();
+        expect(anchors[0]?.messageId).toBe('a1');
     });
 });
 

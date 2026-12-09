@@ -368,7 +368,7 @@ test('a missing extension anchor opens the end while an ordinary message link re
     expect(loads).toBe(0);
 });
 
-test('an unanchored extension open replaces an in-flight anchor', async () => {
+test('a plain extension open cancels an in-flight anchor without moving the open session', async () => {
     let complete!: (value: 'exists') => void;
     checkLinkedMessage = () => new Promise((resolve) => { complete = resolve; });
     await render('visible'); await frame();
@@ -376,7 +376,7 @@ test('an unanchored extension open replaces an in-flight anchor', async () => {
     act(() => requestGuestSessionFocus('session', 'old-message'));
     act(() => requestGuestSessionFocus('session'));
     await act(async () => complete('exists'));
-    expect(writes).toBe(before + 1);
+    expect(writes).toBe(before);
     expect(loads).toBe(0);
     expect(missing).toBe(0);
 });

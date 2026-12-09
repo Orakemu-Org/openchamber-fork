@@ -294,6 +294,12 @@ const viewedBeforeVisit = (sessionId: string): number | undefined => {
     return opened && Date.now() - opened.at < VIEWED_AT_OPEN_MS ? opened.viewed : readVisitBaseline(sessionId);
 };
 
+export const withoutPlainOpenFork = (request: MessageFocusRequest | null): MessageFocusRequest | null => {
+    if (request?.source !== 'guest' || request.messageId !== null) return request;
+    settleMessageFocus(request);
+    return null;
+};
+
 const linkYields = (timeline: ReadTimeline, target: OpenTarget, fromRecord: boolean, link: MessageFocusRequest | null): boolean => {
     if (!link?.messageId) return true;
     const linked = timeline.messages.get(link.messageId);
