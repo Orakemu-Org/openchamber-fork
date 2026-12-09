@@ -83,6 +83,14 @@ rebase onto a new release touches as few upstream lines as possible.
   key, and hover peek over a frame.
 - `useSessionSearchSwitch.ts`: `mod+k l` (open session list) while the Inbox
   shows.
+- `ForkInboxPushSetting.tsx`: the "OC Inbox on iPhone" section of Settings ›
+  Notifications, one box: "Send to OC Inbox while this window is in front". It
+  reads and writes the server's fork route
+  (`/api/push/fork/while-desktop-visible`) and renders nothing until the route
+  says the fork's push is configured. The route answers only this Mac, so the
+  section shows in the desktop app and in a browser on the Mac, never on a
+  phone, another computer or over the relay; VS Code never asks. What the
+  setting does on the server: `packages/web/server/lib/notifications/FORK.md`.
 
 Upstream hooks:
 
@@ -107,6 +115,9 @@ Upstream hooks:
 - `lib/guests/start-session.ts`: `sendGuestFirstMessage` passes
   `guestMessageSkills(text, directory)` as `skills`, so `$name` mentions in an
   extension's first message attach as the composer attaches them.
+- `components/sections/openchamber/NotificationSettings.tsx`: the
+  `ForkInboxPushSetting` import on the `@/lib/i18n` import line, and
+  `<ForkInboxPushSetting />` after the background push section.
 - The service route (`packages/sdk`, `packages/web/server/lib/openchamber-control`,
   `openchamber-sessions/routes.ts`): `sessions.start` takes `skills` (names) and
   the created session's first prompt goes through `sendPromptWithSkillsFork`
@@ -289,6 +300,18 @@ iPhone app are in `fork/README.md` at the repository root.
   changes layout, does not open home again; connecting to another server does.
 
 ## Decisions
+
+### Why the iPhone push setting is a section of its own with English text
+
+It is a fork setting about the fork's own app, so it sits apart from upstream's
+delivery and event rows, outside the condition that hides those while desktop
+notifications are off: phone pushes do not depend on them. Its text is English
+like the rest of the fork's UI, and it has no Settings search entry, because
+translations and search entries live in upstream's locale dictionaries and
+registry, and adding to them would edit some twenty upstream files. The
+explanation stays visible under the box, since the label alone does not say
+that pushes already reach the phone while the window is in the background, or
+that the official app is not affected.
 
 ### Why the phone's way back from home is a bar under the frame and not a floating button
 
