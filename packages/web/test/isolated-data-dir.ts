@@ -16,7 +16,7 @@ for (const key of tempKeys) process.env[key] = temp;
 // (it rewrote a real source-control-auth.json once). Suites that need a
 // specific directory still set their own.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-test-data-'));
-process.env.OPENCHAMBER_DATA_DIR = dataDir;
+process.env.OPENCHAMBER_DATA_DIR = dataDir; process.env.OPENCHAMBER_INBOX_APNS_CONFIG = path.join(dataDir, 'inbox-apns.fork.json');
 
 afterAll(() => {
   tempKeys.forEach((key, index) => {

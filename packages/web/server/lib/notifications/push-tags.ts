@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { isRecord } from '../shared/guards.js';
 import type { createApnsRuntime } from './apns-runtime.js';
 import type { JsonValue } from './contracts.js';
-import { hasErrorMessage, isJsonObject, isNumber, isString } from './inputs.js';
+import { hasErrorMessage, isJsonObject, isNumber, isString } from './inputs.js'; import { settleWhileDesktopVisibleFork } from './apns-while-visible.fork.js';
 
 export interface PushClaim {
   sessionId: string;
@@ -225,7 +225,7 @@ export const createPushTags = (
     }
     if (!tags.length) return;
     trimRecentlyCleared();
-    persist();
+    persist(); settleWhileDesktopVisibleFork(open, tags, recentlyCleared, pending.size, clearApnsNotifications);
     if (nativeEntries.length === 0 || !clearApnsNotifications) return;
     Promise.resolve(clearApnsNotifications({ tags: nativeEntries, badge: pending.size })).catch((error) => {
       console.warn('[APNs] clearing failed:', hasErrorMessage(error) ? error.message : error);
