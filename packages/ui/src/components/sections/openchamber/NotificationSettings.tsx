@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { getClientPlatform } from '@/lib/platform';
-import { useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n'; import { ForkInboxPushSetting } from '@/fork/ForkInboxPushSetting';
 import {
   SettingsSection,
   SettingsTwoColumn,
@@ -600,6 +600,7 @@ export const NotificationSettings: React.FC = () => {
             />
           </SettingsSection>
         )}
+        <ForkInboxPushSetting />
 
         {nativeNotificationsEnabled && canShowNotifications && !isNativeApp && (
         <SettingsSection
