@@ -90,6 +90,8 @@ rebase onto a new release touches as few upstream lines as possible.
   `keysOwned.ts`: whether a popup, the selection toolbar or a suspended
   shortcut registry owns the keys (`keysOwnedElsewhere`), shared by the fork's
   keys, `←` and Escape-goes-home.
+- `ForkOpenNextNotice.tsx`: the open-next notice above the composer, portalled
+  into the main column's composer slot while a countdown runs.
 - `frameEvents.ts`, `ownerSent.ts`, `openNext.ts`: the next thread after the
   owner replies (Inbox 5.10): which frames asked for which events, the
   `message-sent` event, and the `open-next` countdown and toast. The contract
@@ -138,6 +140,9 @@ Upstream hooks:
 - `sync/session-actions.ts`: `ownerAnsweredFork(…, "question")` after
   `noteLocalFormReplied` in `replyToForm` and in `sendRecoveredFormAnswer`
   (same lines); its import on the `session-selection` import line.
+- `components/chat/column/ChatViewport.tsx`: the floating composer's
+  `--chat-tail-reserve` also adds `var(--fork-open-next-reserve, 0px)` (same
+  line), which the open-next notice sets on the chat column while it shows.
 - `components/layout/MainLayout.tsx`: the `ForkSidebarBody` import replaces the
   `SessionSidebar` import, and `<ForkSidebarBody …/>` replaces
   `<SessionSidebar …/>` inside `LeftSidebar`.
@@ -710,16 +715,35 @@ only when they are listed, and an older fork never lists them.
   `{ outcome: 'opened' }` or `{ outcome: 'cancelled', reason }`, `reason`
   one of `stay`, `key`, `input`, `click`, `navigation`, `replaced`, `inbox`,
   `dialog`, `unavailable`. The fork:
-  - waits `delayMs` clamped to 500 to 5 000 ms, showing the toast
-    "Next: <title> · <left> need you" (the count left out when `left` is 0)
-    with a Stay button and the app's countdown ring;
+  - waits `delayMs` clamped to 500 to 5 000 ms, showing a notice directly
+    above the composer of the open thread (`ForkOpenNextNotice.tsx`): "Opening
+    <title> in 2 s", the seconds updated each second, "· <left> need you"
+    when `left` is above 0, a Stay button and a line that empties over the
+    delay. It has the composer's width and sits above everything docked
+    there: the queued-message strip and the composer's other top rows are
+    inside the composer card, and a floating panel (a permission or question
+    card, `/btw`, the prompt history search, web search consent) is raised
+    above the card, so the notice rides above that panel by the panel's
+    published clearance, as upstream's status row does. Its height is added
+    to the transcript's tail reserve, as a floating panel's is, so the last
+    line moves up and is never covered;
+  - shows today's toast instead ("Next: <title> · <left> need you", Stay, the
+    app's countdown ring) when no composer of the main column shows: home or
+    another page is open, the composer is the draft or the expanded one, or
+    the thread is read-only;
   - cancels on any key pressed in the app window (`key`), input anywhere in
     it, such as dictation or a paste from the menu (`input`), a press outside
-    the toast (`click`), a thread or draft opening, home, another page,
-    Settings or the palette opening or closing (`navigation`), Stay or the
-    toast's close (`stay`), `cancel-next` (`inbox`), and a newer `open-next`
-    (`replaced`: one countdown at a time, the newer one runs);
-  - holds the countdown while the pointer rests on the toast;
+    the notice (`click`), a thread or draft opening, home, another page,
+    Settings or the palette opening or closing (`navigation`), Stay, Escape
+    or the toast's close (`stay`), `cancel-next` (`inbox`), and a newer
+    `open-next` (`replaced`: one countdown at a time, the newer one runs).
+    Escape is taken in a window capture listener and goes no further, so it
+    neither goes home nor reaches the composer; it never stopped an agent
+    (that is `⌃⌥X`). Tab and Shift+Tab move the keyboard to Stay and back to
+    where it was without cancelling; Enter or Space on Stay is Stay;
+  - holds the countdown, text and line, while the pointer rests on the notice
+    or the keyboard is on Stay, and resumes from where it stopped. With
+    reduced motion the line is left out and the text still counts;
   - answers `dialog` at once, and at the end, while a modal or portalled
     popup owns the keys, and `unavailable` when this window holds no such
     session;
@@ -751,6 +775,28 @@ event is raised there, each on an existing line.
 The host's toast takes no action button and reports nothing back, and the
 frame never sees a key pressed in the chat. The fork's toast, listeners and
 answer let the Inbox keep only the choice of the thread and its setting.
+
+#### Why the notice rides above the floating panel and reserves its height
+
+Upstream docks two kinds of things on the composer: rows inside the card
+(the queued messages, the goal, the review hints) and one floating panel
+above it, which publishes its height so the status row and the scroll button
+ride above it and the transcript's tail reserve grows by it. The notice reads
+the same clearance, so it always sits above whatever is docked, and adds its
+own height to the tail reserve through `--fork-open-next-reserve` on the chat
+column (one term in `ChatViewport.tsx`), the way a floating panel pushes the
+transcript up. Overlaying the transcript, as the status row does with its
+fade band, was rejected: the notice holds a title and a button the owner must
+read, and it would cover the last line of the answer just replied to.
+
+#### Why the fork portals the notice into the composer slot
+
+The composer slot belongs to `ComposerSlot`, and the notice is absolutely
+placed, so it changes nothing in the slot's layout. A fork host mounted with
+the sidebar body (always mounted on the desktop) portals it into the main
+column's slot (`[data-chat-column="main"] [data-composer-slot="floating"]`)
+for as long as the countdown runs, which needs no line in `ComposerSlot.tsx`,
+a file upstream changes often.
 
 #### Why a modal at the start or the end cancels and does not open quietly
 

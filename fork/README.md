@@ -75,6 +75,7 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/components/chat/composer/input/useComposerSubmission.ts` | 3 lines, none added: `composerSentFork(…)` on the `sendPromise.then` line and after a magic prompt's send, and its import on the `saveAttachmentsHeldForSend` import line |
 | `packages/ui/src/components/chat/usePermissionResponse.ts` | 2 lines, none added: `ownerAnsweredFork(…, 'permission')` after `respondToPermission`, and its import |
 | `packages/ui/src/sync/session-actions.ts` | 3 lines, none added: `ownerAnsweredFork(…, "question")` after `noteLocalFormReplied` in `replyToForm` and `sendRecoveredFormAnswer`, and its import on the `session-selection` import line |
+| `packages/ui/src/components/chat/column/ChatViewport.tsx` | 1 line, none added: the floating composer's tail reserve adds `var(--fork-open-next-reserve, 0px)`, the open-next notice's height while it shows |
 | `packages/ui/src/hooks/useComposerAbortEscape.ts` | stops on one press of the `abort_run` key from anywhere in the window, instead of a double Escape in the composer |
 | `packages/ui/src/hooks/useKeyboardShortcuts.ts` | 4 lines: the registry's `abort_run` handler goes, so one press stops once |
 | `packages/ui/src/components/chat/composer/ui/ComposerActionButtons.tsx` | 1 line: the Stop tooltip names the key once |
@@ -147,6 +148,7 @@ conflict, so the smoke test below checks each of them:
 | the stop-key patch | `useComposerAbortEscape` being the only Escape-to-stop path (wired in `useKeyboardShortcuts` and `useMiniChatKeyboardShortcuts`); `stopCurrentOperation`; the `chat.chatInput.actions.stopGeneratingAria` string |
 | `composerLeft.ts` | `createComposerKeyHandler` seeing every composer key before CodeMirror's keymap (the composer's `Prec.highest` intercept), with the draft text, `getCurrentInputSnapshot().hasContent` (attachments and inline drafts), `inputMode`, `isBtwActive`, `openAutocomplete` and `isMobile`; the main column carrying `data-chat-column="main"` and pinned ones `"pinned"` |
 | `ownerSent.ts` | the composer's successful sends resolving `sendMessage`'s promise in `useComposerSubmission` (failures go to `handleComposerSendFailure`), `replyToForm` and `sendRecoveredFormAnswer` being reached only from the question UI, `usePermissionResponse` being the permission cards' only path, and programmatic senders calling `sendMessage` or `respondToPermission` directly |
+| `ForkOpenNextNotice.tsx` | `ComposerSlot` marking the main column's slot `data-composer-slot="floating"` around a `[data-chat-input="true"]` composer; `registerFloatingPanelClearanceReader` and `--chat-floating-panel-clearance` placing it above a floating panel; `ChatViewport`'s tail reserve formula (the hook above); `chat-input-column` and `oc-glass-popover` for width and surface; `prefersReducedMotion`, `everyDelay` |
 | `openNext.ts` | the app's `toast` (sonner) with `action`, `onDismiss` and the `oc-toast-timed` ring, `openGuestSession`, `useComposerFocus` and `focusChatInput` for the message box after a switch, `onNextFrame`, `useSessionUIStore.currentSessionId` and `newSessionDraft.open`, `useUIStore` `openGuestPageId`, `isSettingsDialogOpen` and `isCommandPaletteOpen` |
 | `sessionTabs.ts` | `useSessionTabsStore` (`scope`, `tabIds`, `sets`, `persist.hasHydrated`/`onFinishHydration`), `GLOBAL_SESSION_TAB_SCOPE`, `sessionTabScopeFor`, `useUIStore` `sessionTabsEnabled` and `sessionTabsPerWorkspace`, `isVSCodeRuntime`; `SessionTabsStrip` entering a folder's scope when tabs are per folder |
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
@@ -332,10 +334,13 @@ Smoke test after each update (the original spike criteria):
       and come back: it opens where you stopped, two lines of what you read
       above. A thread with nothing new opens as before.
 - [ ] With the Inbox's "open the next thread" setting on (Inbox 5.10), reply
-      in a thread that needs you: a toast "Next: <title> · <n> need you"
-      counts down and the next thread opens with the message box focused.
-      A key, typing, a click elsewhere, opening another thread or Stay
-      cancels it; so does a key pressed inside the Inbox.
+      in a thread that needs you: a notice "Opening <title> in 2 s" right
+      above the message box (above a question or permission card when one
+      shows), its seconds and line counting down, and the next thread opens
+      with the message box focused. A key, typing, a click elsewhere, opening
+      another thread, Stay or Esc cancels it; so does a key pressed inside the
+      Inbox. Hovering it or Tab to Stay holds the countdown. On home it shows
+      as a toast instead.
 - [ ] With session tabs on, closing a thread's tab takes its chip off the
       Inbox's folder card unless it needs you (Inbox 5.13 with tab support);
       with tabs per folder, a folder whose tabs this window never showed keeps
