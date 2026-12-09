@@ -148,6 +148,7 @@ conflict, so the smoke test below checks each of them:
 | `composerLeft.ts` | `createComposerKeyHandler` seeing every composer key before CodeMirror's keymap (the composer's `Prec.highest` intercept), with the draft text, `getCurrentInputSnapshot().hasContent` (attachments and inline drafts), `inputMode`, `isBtwActive`, `openAutocomplete` and `isMobile`; the main column carrying `data-chat-column="main"` and pinned ones `"pinned"` |
 | `ownerSent.ts` | the composer's successful sends resolving `sendMessage`'s promise in `useComposerSubmission` (failures go to `handleComposerSendFailure`), `replyToForm` and `sendRecoveredFormAnswer` being reached only from the question UI, `usePermissionResponse` being the permission cards' only path, and programmatic senders calling `sendMessage` or `respondToPermission` directly |
 | `openNext.ts` | the app's `toast` (sonner) with `action`, `onDismiss` and the `oc-toast-timed` ring, `openGuestSession`, `useComposerFocus` and `focusChatInput` for the message box after a switch, `onNextFrame`, `useSessionUIStore.currentSessionId` and `newSessionDraft.open`, `useUIStore` `openGuestPageId`, `isSettingsDialogOpen` and `isCommandPaletteOpen` |
+| `sessionTabs.ts` | `useSessionTabsStore` (`scope`, `tabIds`, `sets`, `persist.hasHydrated`/`onFinishHydration`), `GLOBAL_SESSION_TAB_SCOPE`, `sessionTabScopeFor`, `useUIStore` `sessionTabsEnabled` and `sessionTabsPerWorkspace`, `isVSCodeRuntime`; `SessionTabsStrip` entering a folder's scope when tabs are per folder |
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
 | `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
 | `forkFocus.ts` | `focusChatInput` (the chat's message box), `useUIStore.setSidebarOpen` |
@@ -335,6 +336,10 @@ Smoke test after each update (the original spike criteria):
       counts down and the next thread opens with the message box focused.
       A key, typing, a click elsewhere, opening another thread or Stay
       cancels it; so does a key pressed inside the Inbox.
+- [ ] With session tabs on, closing a thread's tab takes its chip off the
+      Inbox's folder card unless it needs you (Inbox 5.13 with tab support);
+      with tabs per folder, a folder whose tabs this window never showed keeps
+      its chips.
 - [ ] A finished thread opened from the Inbox stays in Needs you as "To handle";
       ⌃⌥D in its chat marks it handled (toast), as do `x` and the card menu.
 - [ ] With pushes to OC Inbox set up, Settings › Notifications shows "OC Inbox
