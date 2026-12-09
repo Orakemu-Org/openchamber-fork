@@ -95,14 +95,14 @@ interface ForkRouteResponse {
   json: <Body>(body: Body) => void;
 }
 
-type ForkRouteHandler = (req: ForkRouteRequest, res: ForkRouteResponse) => Promise<void>;
+export type ForkRouteHandler = (req: ForkRouteRequest, res: ForkRouteResponse) => Promise<void>;
 
 export const WHILE_DESKTOP_VISIBLE_ROUTE_FORK = '/api/push/fork/while-desktop-visible';
 
 const FORWARDING_HEADERS = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip'];
 const settingBodySchema = z.object({ [SETTING_KEY]: z.boolean() });
 
-const isThisComputer = (req: ForkRouteRequest) => {
+export const isThisComputerFork = (req: ForkRouteRequest) => {
   const raw = (req.socket?.remoteAddress ?? '').trim().toLowerCase();
   const peer = raw.startsWith('::ffff:') && raw.includes('.') ? raw.slice(7) : raw;
   return (peer === '::1' || peer.startsWith('127.'))
@@ -137,12 +137,12 @@ export const registerWhileDesktopVisibleRouteFork = (app: {
   post: (route: string, handler: ForkRouteHandler) => void;
 }) => {
   app.get(WHILE_DESKTOP_VISIBLE_ROUTE_FORK, async (req, res) => {
-    if (!isThisComputer(req)) return res.status(403).json({ error: 'Only this computer can read this setting' });
+    if (!isThisComputerFork(req)) return res.status(403).json({ error: 'Only this computer can read this setting' });
     res.json(await currentState());
   });
 
   app.post(WHILE_DESKTOP_VISIBLE_ROUTE_FORK, async (req, res) => {
-    if (!isThisComputer(req)) return res.status(403).json({ error: 'Only this computer can change this setting' });
+    if (!isThisComputerFork(req)) return res.status(403).json({ error: 'Only this computer can change this setting' });
     const body = settingBodySchema.safeParse(req.body);
     if (!body.success) return res.status(400).json({ error: `${SETTING_KEY} must be true or false` });
     if (!(await currentState()).configured) return res.status(409).json({ error: 'Pushes to OC Inbox are not set up' });

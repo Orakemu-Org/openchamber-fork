@@ -11,7 +11,7 @@ import { buildQuestionDeepLinkUrl, buildSessionDeepLinkUrl, createTargetMetadata
 import type { JsonValue, NotificationPayload, StoredSessionMetadata } from './contracts.js';
 import { createPushTags, isPluginTag, keepNewest, OPEN_PUSH_TAGS_LIMIT, type PushClaim, type PushTagsStore } from './push-tags.js';
 import { createPluginPush } from './plugin-push.js';
-import { createPushFanout, type NotificationKind, type PushOptions, type TriggerPushPayload } from './push-fanout.js'; import { focusGateFork } from './apns-while-visible.fork.js';
+import { createPushFanout, type NotificationKind, type PushOptions, type TriggerPushPayload } from './push-fanout.js'; import { focusGateFork } from './apns-while-visible.fork.js'; import { holdsForSubagentsFork, keepsThroughSubagentRunsFork } from './subagent-ready.fork.js';
 import type { createNotificationTemplateRuntime, NotificationTemplateEvent, NotificationTemplateInfo } from './template-runtime.js';
 import type { createNotificationEmitterRuntime } from './emitter-runtime.js';
 import type { createApnsRuntime } from './apns-runtime.js';
@@ -559,7 +559,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     if ((payload.type === 'session.idle' || payload.type === 'session.error') && sessionId) {
       const turnEndedAt = Date.now();
       const replyId = turnReplies.take(sessionId);
-      if (payload.type === 'session.idle' && await isPausedForSubagents(sessionId, spaceId)) {
+      if (payload.type === 'session.idle' && holdsForSubagentsFork(pushTags, sessionId, await isPausedForSubagents(sessionId, spaceId))) {
         return;
       }
       const error = payload.properties?.error;
@@ -644,7 +644,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         }
         lastReadyNotificationAt.set(sessionId, now);
         const readyTag = `ready-${sessionId}`;
-        const claim = await claimPushTag(readyTag, { sessionId, spaceId });
+        const claim = await claimPushTag(readyTag, { sessionId, spaceId }); keepsThroughSubagentRunsFork(pushTags, claim);
         if ((sessionClearedAt.get(sessionId) ?? 0) >= (payload.properties?.turnEndedAt ?? now)) {
           releaseClaim(readyTag, claim);
           return;

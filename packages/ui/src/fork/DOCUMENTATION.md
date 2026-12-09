@@ -91,6 +91,15 @@ rebase onto a new release touches as few upstream lines as possible.
   section shows in the desktop app and in a browser on the Mac, never on a
   phone, another computer or over the relay; VS Code never asks. What the
   setting does on the server: `packages/web/server/lib/notifications/FORK.md`.
+- `ForkSubagentReadySetting.tsx`: the "OpenChamber Inbox" section of Settings ›
+  Notifications, one box: "Notify when a turn ends while its sub-agents still
+  run" (on by default). `ForkInboxPushSetting` renders it above the iPhone
+  section, and it shows whether or not pushes to OC Inbox are set up, because
+  it also changes desktop banners. It reads and writes
+  `/api/notifications/fork/while-subagents-run`, which answers this Mac only,
+  like the iPhone setting's route. The server side, and why the banner survives
+  the sub-agents' results: the sub-agent section of
+  `packages/web/server/lib/notifications/FORK.md`.
 - `page-events` (Inbox 5.9 and later, phone only): the page names the bar
   events it handles beyond `new-thread` and `open-settings`, `{ events: string[] }`
   (at most 10 names of 1 to 40 characters) → `{ done: true }`. The names are
@@ -343,6 +352,13 @@ Remixicon's nearest glyph is a different one; taking that would add a name to
 the generated upstream sprite. The fork draws the Inbox's paths in an inline
 `svg` at the stroke width of the bar's Remixicon glyphs, so the bar shows the
 icon the owner knows from the Inbox's own header.
+
+### Why the sub-agent setting is a section of its own
+
+It changes desktop banners, web push and the official app's pushes, so it
+cannot sit under "OC Inbox on iPhone", which also stays hidden until the
+iPhone push is set up. A section of the fork's own beside it keeps the
+iPhone section and its documentation as they were.
 
 ### Why the phone's way back from home is a bar under the frame and not a floating button
 

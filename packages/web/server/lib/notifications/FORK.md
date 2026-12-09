@@ -263,3 +263,104 @@ Settings belong to upstream (`apnsConfig` there already feeds upstream's direct
 mode) and the official app writes the same `settings.json`. A file of the
 fork's own, outside `~/.config/openchamber`, cannot be touched by the official
 app and holds a path to the key, not the key.
+
+# Fork: a "ready" notice when a turn ends while sub-agents still run
+
+Upstream holds the "ready" notification back when a session goes idle while it
+still has working child sessions or non-shell background jobs
+(`isPausedForSubagents` in `runtime.ts`): OpenCode runs the parent again with
+each sub-agent's result, so upstream treats the idle as a pause and announces
+the idle after the last result.
+An agent that hands work to sub-agents and ends its turn with a message for the
+owner therefore sent nothing until every sub-agent was done.
+
+## Ownership
+
+`subagent-ready.fork.ts` owns the setting "Notify when a turn ends while its
+sub-agents still run" (`notifyWhileSubagentsRun`, on by default), the two
+checks the trigger runtime asks at an idle and at the ready claim, and the
+route the Settings row reads and writes
+(`/api/notifications/fork/while-subagents-run`). The row is
+`packages/ui/src/fork/ForkSubagentReadySetting.tsx`, shown by
+`ForkInboxPushSetting.tsx` above the iPhone section.
+
+With the setting on, an idle that upstream holds back goes on to upstream's
+own ready path: same text, payload, tag (`ready-<sessionId>`), cooldown (5 s
+per session), presence rules and deliveries (desktop banner, open windows, web
+push, both iPhone apps, extension channels). With it off, the idle is held back
+as upstream does.
+
+Hooks in upstream files:
+
+| File | Edit |
+| --- | --- |
+| `runtime.ts` (notifications) | the import of `holdsForSubagentsFork` and `keepsThroughSubagentRunsFork` on the `push-fanout.js` import line (13); the idle check reads `holdsForSubagentsFork(pushTags, sessionId, await isPausedForSubagents(…))` (587); `keepsThroughSubagentRunsFork(pushTags, claim)` after the ready claim, on its line (657). 3 lines changed, none added |
+| `routes.ts` | `registerSubagentReadyRouteFork(app)` on the `} = dependencies;` line (105), beside the iPhone setting's, and its import on the `settings-write-queue.js` import line (3): upstream `main` inserts an import right above the `node:http` line, where a second fork import would join that line's conflict. 2 lines changed, none added |
+| `packages/web/test/isolated-data-dir.ts` | every web test file gets `OPENCHAMBER_INBOX_SETTINGS` in its own temporary data folder, written with the setting off (same line as the APNs config path) |
+
+The fork code depends on: the idle check calling `isPausedForSubagents` only
+for `session.idle` and returning before the turn-end conversion; the ready
+path reaching `claimPushTag` once per announced idle, after the cooldown and
+the presence check; a turn start (`session.status` busy with `turnStartedAt`)
+skipping an open claim whose `skipTurnStart` is set and resetting the flag;
+`skipTurnStart` being saved with the open tags; push-tags exposing `open` and
+`persist`.
+
+## Where the setting is stored
+
+`~/.config/openchamber-inbox/settings.json`, `{ "notifyWhileSubagentsRun": false }`
+to turn it off; `OPENCHAMBER_INBOX_SETTINGS` names another path. A missing or
+unreadable file, or any value but `false`, means on. The server reads the file
+at each idle with running sub-agents, so an edit needs no restart. The route
+writes only its key, keeps the others, creates the folder (700) and the file
+(600) when missing.
+
+## Invariants
+
+- With the setting off, every idle, claim and turn start behaves as upstream's.
+- With it on, a held-back idle is announced only through upstream's ready path:
+  no fork payload, tag or text.
+- One banner per session: every notice for the session uses the tag
+  `ready-<sessionId>`, so a later one replaces the earlier one on every device,
+  and upstream's 5 s cooldown drops an idle that follows the last notice
+  closer than that.
+- A ready banner sent or still shown while sub-agents run survives the turn
+  start their next result causes (`skipTurnStart`, one turn start per idle with
+  sub-agents running). The notice of the idle after the last sub-agent is an
+  upstream claim again, and upstream's clearing applies to it. A view or a
+  message from the owner clears either, as upstream.
+- The setting does not depend on the APNs config: the route answers with or
+  without `apns.json`, and the row shows in either case.
+- The route answers and writes only for a loopback request that came through no
+  relay, tunnel or proxy, the rule of the iPhone setting's route.
+
+## Decisions
+
+### Why the banner sent during sub-agent runs survives their results
+
+Upstream clears a session's ready banner when its next turn starts. Each
+sub-agent's result starts a turn of the parent, so the banner would vanish
+seconds after it came, and when the parent then went idle again within 5 s of
+the notice the cooldown dropped the replacement: the owner was left with
+nothing to see. Marking the claim `skipTurnStart`, the flag upstream gives a
+shared page's answer for the turn it wakes, keeps one banner up until a later
+notice replaces it or the owner looks. Dropping the cooldown for these idles
+was rejected: the owner would get a new alert for every sub-agent result.
+
+### Why its own settings file and not the APNs config
+
+The setting changes desktop banners and the official app's pushes too, so it
+must work and show without any iPhone setup; `apns.json` is read as unusable
+while it lacks its key fields, and its route answers `configured: false` then.
+OpenChamber's `settings.json` belongs to upstream and the official app writes
+it. A second file in the fork's folder keeps the setting with the fork's other
+data.
+
+### Why web tests start with the setting off
+
+The setting is on by default, so upstream's trigger tests that pin the
+hold-back ("stays silent while the job list shows a subagent") would fail on
+behaviour the fork changed on purpose. The test setup writes the setting off in
+each test file's own data folder, so upstream's tests check upstream's
+behaviour, and `subagent-ready.fork.test.js` checks the default, on and off
+with its own files.
