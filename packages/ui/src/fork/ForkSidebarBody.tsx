@@ -12,6 +12,7 @@ import { SidebarViewToggle } from './SidebarViewToggle';
 import { useForkSidebarViewStore } from './sidebarView';
 import { useForkHome } from './useForkHome';
 import { keysOwnedElsewhere } from './keysOwned';
+import { ForkOpenNextNotice } from './ForkOpenNextNotice';
 import { useForkShortcuts } from './useForkShortcuts';
 import { useInboxFrameFocus } from './useInboxFrameFocus';
 import { useInboxFrameChannel } from './inboxFrameChannel';
@@ -62,6 +63,7 @@ export const ForkSidebarBody: React.FC<ForkSidebarBodyProps> = ({ isSidebarOpen,
         </div>
       ) : null}
       {availability === 'available' && listControlsSlot ? createPortal(<SidebarViewToggle />, listControlsSlot) : null}
+      {availability === 'available' ? <ForkOpenNextNotice /> : null}
     </>
   );
 };

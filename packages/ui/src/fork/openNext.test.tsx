@@ -14,6 +14,7 @@ import { listenToFrameEvents } from './frameEvents';
 import { INBOX_FRAME_CHANNEL } from './inboxFrames';
 import { cancelOpenNext, OPEN_NEXT_DELAY_MS, openNext, openNextDelay, openNextText, type OpenNextResult } from './openNext';
 import { composerSentFork, ownerAnsweredFork } from './ownerSent';
+import { ForkOpenNextNotice } from './ForkOpenNextNotice';
 
 const dom = new Window({ url: 'http://host.test' });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -35,6 +36,12 @@ const settled = async (result: Promise<OpenNextResult>, ms: number): Promise<Ope
   advance(ms);
   await act(async () => { await Promise.resolve(); });
   return value;
+};
+
+const start = (request: Parameters<typeof openNext>[0]): Promise<OpenNextResult> => {
+  let result: Promise<OpenNextResult> = Promise.resolve({ outcome: 'cancelled', reason: 'unavailable' });
+  act(() => { result = openNext(request); });
+  return result;
 };
 
 const inboxFrame = (container: string) => {
@@ -83,7 +90,7 @@ beforeEach(async () => {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => root?.render(<Toaster />));
+  await act(async () => root?.render(<><Toaster /><ForkOpenNextNotice /></>));
 });
 
 afterEach(async () => {
@@ -203,5 +210,131 @@ describe('open-next', () => {
     expect(await openNext(request)).toEqual({ outcome: 'cancelled', reason: 'dialog' });
     dialog.remove();
     expect(await openNext({ ...request, sessionId: 'ses_gone' })).toEqual({ outcome: 'cancelled', reason: 'unavailable' });
+  });
+});
+
+describe('open-next above the composer', () => {
+  const request = { sessionId: 'ses_next', title: 'Tidy the exports', left: 3, delayMs: 2_000 };
+  let column: HTMLElement;
+  let slot: HTMLElement;
+  let editor: HTMLElement;
+
+  const composer = () => {
+    column = document.createElement('div');
+    column.setAttribute('data-chat-column', 'main');
+    slot = document.createElement('div');
+    slot.setAttribute('data-composer-slot', 'floating');
+    const input = document.createElement('div');
+    input.setAttribute('data-chat-input', 'true');
+    Object.defineProperty(input, 'getClientRects', { value: () => [new DOMRect(0, 0, 600, 80)] });
+    editor = document.createElement('div');
+    editor.tabIndex = 0;
+    input.append(editor);
+    slot.append(input);
+    column.append(slot);
+    document.body.append(column);
+    editor.focus();
+  };
+  const notice = () => slot.querySelector<HTMLElement>('.fork-open-next');
+  const countdown = () => slot.querySelector('[data-fork-countdown]')?.textContent;
+  const key = (init: KeyboardEventInit, target: Element = document.activeElement ?? document.body) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    act(() => { target.dispatchEvent(event); });
+    return event;
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    composer();
+  });
+  afterEach(() => { jest.useRealTimers(); });
+
+  test('sits in the composer slot above the composer, reserves its height and leaves the toast corner empty', async () => {
+    const result = start(request);
+    advance(10);
+    expect(notice()?.textContent).toContain('Opening');
+    expect(notice()?.textContent).toContain('Tidy the exports');
+    expect(notice()?.textContent).toContain('· 3 need you');
+    expect(document.querySelector('[data-sonner-toast]')).toBeNull();
+    expect(column.style.getPropertyValue('--fork-open-next-reserve')).not.toBe('');
+    expect(await settled(result, 2_100)).toEqual({ outcome: 'opened' });
+    expect(notice()).toBeNull();
+    expect(column.style.getPropertyValue('--fork-open-next-reserve')).toBe('');
+  });
+
+  test('falls back to the toast when no composer shows', async () => {
+    column.remove();
+    const result = start(request);
+    advance(10);
+    expect(document.querySelector('[data-sonner-toast].fork-open-next')?.textContent).toContain('Next: Tidy the exports');
+    expect(await settled(result, 2_100)).toEqual({ outcome: 'opened' });
+  });
+
+  test('counts down the seconds left', async () => {
+    const result = start(request);
+    advance(10);
+    expect(countdown()).toBe('in 2 s');
+    advance(1_000);
+    expect(countdown()).toBe('in 1 s');
+    expect(await settled(result, 1_100)).toEqual({ outcome: 'opened' });
+  });
+
+  test('holds while the pointer rests on it and resumes where it was', async () => {
+    const result = start(request);
+    advance(1_000);
+    act(() => { notice()?.querySelector('[role="status"]')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); });
+    expect(await settled(result, 5_000)).toBe('pending');
+    expect(countdown()).toBe('in 1 s');
+    act(() => { document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); });
+    expect(await settled(result, 900)).toBe('pending');
+    expect(await settled(result, 200)).toEqual({ outcome: 'opened' });
+  });
+
+  test('Tab reaches Stay and holds the countdown; Tab again goes back to the composer and resumes; Stay keeps the thread', async () => {
+    const result = start(request);
+    advance(500);
+    expect(key({ key: 'Tab' }).defaultPrevented).toBe(true);
+    expect(document.activeElement?.hasAttribute('data-fork-stay')).toBe(true);
+    expect(await settled(result, 5_000)).toBe('pending');
+    key({ key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(editor);
+    expect(await settled(result, 1_000)).toBe('pending');
+    key({ key: 'Tab' });
+    act(() => { slot.querySelector<HTMLButtonElement>('[data-fork-stay]')?.click(); });
+    expect(await settled(result, 0)).toEqual({ outcome: 'cancelled', reason: 'stay' });
+  });
+
+  test('Escape keeps the thread and reaches nothing else, so it neither goes home nor reaches the composer', async () => {
+    const result = start(request);
+    advance(10);
+    const afterward: string[] = [];
+    const bubble = (event: KeyboardEvent) => afterward.push(event.key);
+    window.addEventListener('keydown', bubble);
+    editor.addEventListener('keydown', bubble);
+    const escape = key({ key: 'Escape' }, editor);
+    window.removeEventListener('keydown', bubble);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(afterward).toEqual([]);
+    expect(await settled(result, 0)).toEqual({ outcome: 'cancelled', reason: 'stay' });
+    expect(useUIStore.getState().openGuestPageId).toBeNull();
+  });
+
+  test('with reduced motion keeps the text countdown and drops the line', async () => {
+    const reduced = spyOn(globalThis, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query.includes('reduce'), media: query, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    }));
+    const result = start(request);
+    advance(10);
+    expect(countdown()).toBe('in 2 s');
+    expect(slot.querySelector('[data-fork-countdown-line]')).toBeNull();
+    act(() => { cancelOpenNext('navigation'); });
+    await result;
+    reduced.mockRestore();
+    const plain = start(request);
+    advance(10);
+    expect(slot.querySelector('[data-fork-countdown-line]')).not.toBeNull();
+    act(() => { cancelOpenNext('navigation'); });
+    await plain;
   });
 });
