@@ -179,16 +179,22 @@ describe('pushes to the fork app while a desktop window is visible', () => {
     const server = await makeServer();
     await visibleScript(server);
 
-    expect(forkCalls(server.apple)).toEqual([
+    const calls = forkCalls(server.apple);
+    // ses_1 had a banner from before the desktop showed: upstream clears that one on both phones,
+    // the fork clears its newer phone-only one. The two go out concurrently; their order does not
+    // matter on the phone, since each only removes banners of that tag up to its id and both carry
+    // the same badge.
+    const ses1Clears = calls.splice(4, 2).sort((a, b) => a.clear.localeCompare(b.clear));
+    expect(ses1Clears).toEqual([
+      { token: 'tokenFork', type: 'background', tag: undefined, nid: undefined, clear: `ready-ses_1@${NOW}`, badge: 0 },
+      { token: 'tokenFork', type: 'background', tag: undefined, nid: undefined, clear: `ready-ses_1@${NOW + 1}`, badge: 0 },
+    ]);
+    expect(calls).toEqual([
       { token: 'tokenFork', type: 'alert', tag: 'ready-ses_1', nid: String(NOW), clear: undefined, badge: 1 },
       { token: 'tokenFork', type: 'alert', tag: 'ready-ses_1', nid: String(NOW + 1), clear: undefined, badge: 1 },
       { token: 'tokenFork', type: 'alert', tag: 'ready-ses_2', nid: String(NOW + 2), clear: undefined, badge: 1 },
       // Read on the desktop: the phone-only banner goes at once, as a hidden-time one would.
       { token: 'tokenFork', type: 'background', tag: undefined, nid: undefined, clear: `ready-ses_2@${NOW + 2}`, badge: 0 },
-      // ses_1 had a banner from before the desktop showed: upstream clears that one on both phones,
-      // the fork clears its newer phone-only one.
-      { token: 'tokenFork', type: 'background', tag: undefined, nid: undefined, clear: `ready-ses_1@${NOW + 1}`, badge: 0 },
-      { token: 'tokenFork', type: 'background', tag: undefined, nid: undefined, clear: `ready-ses_1@${NOW}`, badge: 0 },
       { token: 'tokenFork', type: 'alert', tag: 'ready-ses_3', nid: String(NOW + 3), clear: `ready-ses_2@${NOW + 2},ready-ses_1@${NOW + 1}`, badge: 1 },
       { token: 'tokenFork', type: 'background', tag: undefined, nid: undefined, clear: `ready-ses_3@${NOW + 3}`, badge: 0 },
     ]);
