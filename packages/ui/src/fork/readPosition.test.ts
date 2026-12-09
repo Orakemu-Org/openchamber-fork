@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
@@ -15,6 +15,7 @@ import {
     readTimeline,
     recordRead,
     UNSEEN_CONTEXT_PX,
+    unseenTargetFork,
     useReadPositionFork,
 } from './readPosition';
 
@@ -24,7 +25,7 @@ const originals = new Map<string, PropertyDescriptor | undefined>();
 beforeAll(() => {
     for (const [name, value] of Object.entries({
         window: dom, document: dom.document, localStorage: dom.localStorage, CSS: { escape: dom.CSS.escape.bind(dom.CSS) },
-        Event: dom.Event, IS_REACT_ACT_ENVIRONMENT: true,
+        Event: dom.Event, getComputedStyle: dom.getComputedStyle.bind(dom), IS_REACT_ACT_ENVIRONMENT: true,
     })) {
         originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
         Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
@@ -251,5 +252,42 @@ describe('leaving a thread', () => {
             list.current = { rows: () => otherRows };
             unmount();
         })).toBeNull();
+    });
+});
+
+describe('the divider once read past', () => {
+    test('goes when its row has left the top of the transcript, and stays while it shows', async () => {
+        jest.useFakeTimers();
+        try {
+            reportHostViewerState({ windowFocused: true, surfaceVisible: true });
+            useSessionUIStore.setState({ currentSessionId: 's' });
+            recordRead('s', { seen: mark('a1', 101) });
+            const node = screen([{ id: 'a1', top: 100, bottom: 300 }]);
+            Object.defineProperty(node, 'clientHeight', { value: 600 });
+            const row = document.createElement('div');
+            row.setAttribute('data-list-row', 'step:a1');
+            let rowBottom = 300;
+            row.getBoundingClientRect = () => new dom.DOMRect(0, rowBottom - 200, 800, 200);
+            node.append(row);
+            const list = { current: { rows: () => rows } };
+            expect(unseenTargetFork('s', node, list.current, null, false)).not.toBeNull();
+            const dividers = () => [...document.head.querySelectorAll('style')].filter((style) => style.textContent?.includes('data-fork-read-scope')).length;
+            expect(dividers()).toBe(1);
+            const host = document.createElement('div');
+            document.body.append(host);
+            const root = createRoot(host);
+            await act(async () => root.render(React.createElement(() => { useReadPositionFork(node, 's', list); return null; })));
+            act(() => { jest.advanceTimersByTime(1_000); });
+            node.dispatchEvent(new Event('scroll'));
+            act(() => { jest.advanceTimersByTime(500); });
+            expect(dividers()).toBe(1);
+            rowBottom = -20;
+            node.dispatchEvent(new Event('scroll'));
+            act(() => { jest.advanceTimersByTime(500); });
+            expect(dividers()).toBe(0);
+            await act(async () => root.unmount());
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });

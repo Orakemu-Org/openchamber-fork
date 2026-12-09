@@ -932,11 +932,19 @@ desktop and the phone alike, and records how far they read.
 - The opening position is upstream's remembered-position restore, so the
   follow is released and the jump-to-latest button shows: output streaming in
   below does not move the reader.
-- The divider is a pseudo-element in the text column of a row, drawn by a
-  style element scoped to that list (`data-fork-read-scope`). Above a prompt
-  it is the `::after` of the row before, because a prompt's row sticks to the
-  top while its turn scrolls; two prompts in a row get none. It goes when the
-  list's column moves on and is chosen again on every entry.
+- The divider is a pseudo-element in the text column of a row, drawn by one
+  style element per transcript, scoped to that list (`data-fork-read-scope`)
+  and replaced, never added to, on every entry. Above a prompt it is the
+  `::after` of the row before, because a prompt's row sticks to the top while
+  its turn scrolls; two prompts in a row get none. The rule names the column
+  whose parent is not `aria-hidden` (`:not([aria-hidden="true"]) >
+  .chat-message-column`): a row nested under a tool group also holds an
+  `aria-hidden` overlay with a column of its own for the indent lines
+  (`nestedRow` in `engine/native/rows/rowView.ts`), and a rule on any column
+  drew the divider twice there, once in flow and once over it, offset. The
+  divider goes when a look finds its row above the top of the transcript
+  (the owner read past it), when the thread changes or the column goes, and
+  is chosen again on every entry.
 
 Upstream hooks, all in `hooks/useChatTimelineScroll.ts` (over the size limit,
 so same-line edits): the import on the `sessionScrollMemory` import line;
