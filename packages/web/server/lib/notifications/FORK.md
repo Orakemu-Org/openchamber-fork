@@ -41,7 +41,7 @@ Hooks in upstream files:
 | `packages/web/server/runtime.ts` | `createApnsSplitFork` imported on the `registerNotificationRoutes` import line, and `apnsRuntime` created by `createApnsSplitFork(createApnsRuntime, {…})` (2 lines changed, none added) |
 | `apns-runtime.ts` | optional dependency `directConfigFork`: when given, the relay is off and the APNs config comes from it alone (3 lines changed, none added) |
 | `routes.ts` | `POST /api/push/apns-token` passes `body.topic` to `addOrUpdateApnsToken` (2 lines changed); `registerWhileDesktopVisibleRouteFork(app)` on the `} = dependencies;` line and its import on the `node:http` import line (2 lines changed, none added) |
-| `push-fanout.ts` | the phone branch that was `Promise.resolve()` while a desktop client is visible calls `sendWhileDesktopVisibleFork(…)`; its import on the `push-seal.js` import line (2 lines changed, none added) |
+| `push-fanout.ts` | the phone branch's condition `interactiveVisible` becomes `interactiveVisible && !sendsWhileDesktopVisibleFork(…)`, so with the setting on the send runs as when no window is visible and the split routes it to the fork's runtime alone; its import on the `push-seal.js` import line (2 lines changed, none added) |
 | `push-tags.ts` | `settleWhileDesktopVisibleFork(…)` after `persist();` in `clear`; its import on the `inputs.js` import line (2 lines changed, none added) |
 | `runtime.ts` (notifications) | `setGetIsWindowFocused` stores the desktop's focus check wrapped by `focusGateFork`; its import on the `push-fanout.js` import line (2 lines changed, none added) |
 | `packages/web/test/isolated-data-dir.ts` | every web test file gets `OPENCHAMBER_INBOX_APNS_CONFIG` inside its own temporary data folder, so no test reads the real config (1 line changed) |
@@ -53,9 +53,10 @@ shape (`addOrUpdateApnsToken`, `removeApnsToken`,
 `sendApnsToAllUiSessions`, `clearApnsNotifications`, `resolveApnsConfig`); a dead
 token answer removing the token through the runtime's own
 `removeApnsTokenFromAllSessions`; and `sessionKeyFor` naming a UI session in the
-token files. The setting also depends on: the fanout calling the phone branch
-synchronously after `recordDelivery`, with `toApnsGenericPayload` adding the tag
-to the pending badge count through `countBadge`; push-tags exposing `open`,
+token files. The setting also depends on: the fanout evaluating the phone branch's
+condition after `recordDelivery`, then building the payload (which adds the tag
+to the pending badge count through `countBadge`) and calling
+`sendApnsToAllUiSessions` in the same tick, before any other send; push-tags exposing `open`,
 `countBadge('')` returning the count without adding, `clearPendingBadge`, and
 `clear` recording `tag@cutoff` in `recentlyCleared` before `persist()`; every
 visible report (`updateUiVisibility(…, true)` in `runtime.ts`) emptying the
@@ -164,9 +165,12 @@ only.
   focus check behave as upstream's.
 - With the setting on, the fanout gives the official app the same sends, clears
   and badge numbers as with it off. A push while a desktop window is visible
-  goes to the fork's runtime only (`forkOnlyFork`), is recorded in push-tags as
-  not native, and the pending badge count it adds is emptied again. Its clear
-  goes to the fork's runtime only.
+  goes to the fork's runtime only: the fanout's condition announces it to the
+  split (`expectVisibleTimeSendFork`), which takes the announcement at the start
+  of the send that follows in the same tick, and drops it at the next microtask
+  if no send came. It is recorded in push-tags as not native, and the pending
+  badge count it adds is emptied again. Its clear goes to the fork's runtime
+  only (`forkOnlyFork`).
 - Lifting the focus check lets the trigger claim the notification's tag where
   upstream dropped it. Two traces reach the official app, neither visible on
   it: its later pushes list that tag among the cleared ones (for a banner it
@@ -226,6 +230,16 @@ then clears its own deliveries when push-tags clears their tags, up to the
 cutoff push-tags recorded, so a newer banner survives a partial clear. The
 record is in memory: after a server restart such a banner goes with the next
 push, whose `clear` list carries the tag.
+
+### Why the fanout hook is its condition and not the skipped branch
+
+Replacing the skipped branch would repeat upstream's payload builder in the
+fork's line, which then goes stale whenever upstream changes the builder, and
+upstream `main` rewrote the line next to it. Changing only the condition lets
+upstream's own send line build the payload; the split learns from the
+announcement that this one send is for the fork's app alone. The announcement
+lives one tick, so a fanout without an APNs runtime cannot leave it for a later
+push.
 
 ### Why the setting is read synchronously on each push
 

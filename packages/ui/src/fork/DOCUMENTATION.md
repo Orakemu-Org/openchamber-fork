@@ -116,7 +116,7 @@ Upstream hooks:
   `guestMessageSkills(text, directory)` as `skills`, so `$name` mentions in an
   extension's first message attach as the composer attaches them.
 - `components/sections/openchamber/NotificationSettings.tsx`: the
-  `ForkInboxPushSetting` import on the `@/lib/i18n` import line, and
+  `ForkInboxPushSetting` import on the `@/lib/utils` import line, and
   `<ForkInboxPushSetting />` after the background push section.
 - The service route (`packages/sdk`, `packages/web/server/lib/openchamber-control`,
   `openchamber-sessions/routes.ts`): `sessions.start` takes `skills` (names) and
