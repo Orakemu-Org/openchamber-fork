@@ -53,6 +53,7 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/hooks/useComposerAbortEscape.ts` | stops on one press of the `abort_run` key from anywhere in the window, instead of a double Escape in the composer |
 | `packages/ui/src/hooks/useKeyboardShortcuts.ts` | 4 lines: the registry's `abort_run` handler goes, so one press stops once |
 | `packages/ui/src/components/chat/composer/ui/ComposerActionButtons.tsx` | 1 line: the Stop tooltip names the key once |
+| `packages/ui/src/hooks/useChatTimelineScroll.ts` | 5 lines, none added (the file is over the size limit): the `readPosition` import on the `sessionScrollMemory` import line; `useReadPositionFork` on the `lastSessionKeyRef` line; on entry `unseenTargetFork` beside the guest `focusEnd()`, and its target in the remembered position's place (3 lines) |
 | `packages/ui/src/components/ui/HelpDialog.tsx` | 1 line: the stop entry uses "Stop generating" (the old string said "double press" in every language) |
 | `packages/ui/src/apps/MobileApp.tsx` | 1 line, no line added (the file is over the size limit): the lazy `PluginPane` used only for guest pages loads `ForkPhoneGuestPane` instead |
 | `packages/ui/src/apps/MobileSessionsSheet.tsx` | 5 lines: import, `ForkPhoneSidebarSwitch` in the drawer header, `ForkPhoneSessionsOnly` around the header actions, `ForkPhoneSidebarBody` around the list part of the drawer (the file is at its 800-line limit now) |
@@ -98,6 +99,7 @@ conflict, so the smoke test below checks each of them:
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
 | `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
 | `forkFocus.ts` | `focusChatInput` (the chat's message box), `useUIStore.setSidebarOpen` |
+| `readPosition.ts` | the entry effect of `useChatTimelineScroll` (link request, waiting page, remembered position, `showPositionTarget` with a `remembered` target releasing the follow); the list handle's `rows()` returning `TimelineRow`s with `step:<message>[:<slice>]` and `turn:<prompt>` keys on `[data-list-row]`; each built row having one `.chat-message-column`; `[data-message-id]`, `data-message-slice`, `data-message-row` and `data-message-continues` on message rows; the composer as `[data-chat-input="true"]` in a `form` inside `[data-chat-column]`; `messageLinkOffsetTop`; `readVisitBaseline`, `useSessionUIStore.setCurrentSession` updating the store before `markSessionViewed`; `isSurfaceAttended`, `isChatCoveredByPage`, `openGuestPageId`, `isSettingsDialogOpen`; `data-timeline-reveal` while a list is held hidden |
 | `inboxFrameChannel.ts` | `PluginPane` titling its `iframe` with the guest's name (the rail's Inbox frame, and on the phone both frames); the frame's `contentWindow` being the sender of the Inbox's `postMessage`; `zod` in `packages/ui`; for `open-draft`: `openNewSessionDraft`, `closeNewSessionDraft`, `setActiveProject`, `createWorktreeSession` and `closeMainSurfaces`; on the phone, `open-usage` reaching Settings › Usage through `connectMobileSettingsNavigation` |
 | `guestSkills.ts` | `collectInlineSkillMentions`, `selectAvailableSkillsForDirectory`, `selectSkillsLoadedForDirectory`, `loadSkills`, `buildSkillMentionInstruction` and the `SkillMentions` shape `sendMessage` takes |
 | `prompt-skills.fork.ts` | `client.skill.list()`, `session.prompt` taking `skills: [{ id }]`, `session.synthetic`, and OpenCode's "Skill not found" message (the composer's fallback in `message-queue/skills.ts`) |
@@ -264,6 +266,12 @@ Smoke test after each update (the original spike criteria):
       moment, gone on release. ⌘3 opens the third numbered thread from the chat,
       the sidebar Inbox and home, with the composer focused. With no Inbox shown
       (sidebar on Sessions, not home), ⌘1…⌘9 switch session tabs as upstream.
+- [ ] Read a thread to its end, open another, let the first get a new reply,
+      and open it again from the sidebar, the Inbox (`⌘⇧.`, `⌘1`) and on the
+      phone from a push: it opens at the reply's start under "New since you
+      last read", the jump-to-latest arrow showing. Half-read a long answer
+      and come back: it opens where you stopped, two lines of what you read
+      above. A thread with nothing new opens as before.
 - [ ] A finished thread opened from the Inbox stays in Needs you as "To handle";
       ⌃⌥D in its chat marks it handled (toast), as do `x` and the card menu.
 - [ ] With pushes to OC Inbox set up, Settings › Notifications shows "OC Inbox
