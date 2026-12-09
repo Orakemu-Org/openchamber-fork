@@ -61,9 +61,16 @@ to the pending badge count through `countBadge`) and calling
 `countBadge('')` returning the count without adding, `clearPendingBadge`, and
 `clear` recording `tag@cutoff` in `recentlyCleared` before `persist()`; every
 visible report (`updateUiVisibility(…, true)` in `runtime.ts`) emptying the
-pending count; and the trigger runtime asking the focus check only when the
+pending count; the trigger runtime asking the focus check only when the
 notification mode is not "always", then re-checking visibility before each
-destination (`showInOpenClients`, web push `requireNoSse`, extension channels).
+destination (`showInOpenClients`, web push `requireNoSse`, extension channels);
+and the desktop host handing its focus check over through
+`setGetIsWindowFocused` (`applyDesktopHostOptions`), where `focusGateFork`
+wraps it. A check passed through the runtime's `getIsWindowFocused`
+dependency instead would skip the wrap: with the setting on, the fork's
+iPhone would get nothing while the window has the focus.
+`apns-while-visible.fork.test.js` hands the check over as the desktop host
+does and fails when that path changes.
 
 ## Setup
 

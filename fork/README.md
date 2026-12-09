@@ -31,7 +31,11 @@ New files only (no upstream conflicts possible):
   sub-agents still run (on by default, stored in
   `~/.config/openchamber-inbox/settings.json`), and its route; the row is
   `packages/ui/src/fork/ForkSubagentReadySetting.tsx`.
-- `fork/`: this file, `update.sh` and `install.sh`.
+- `fork/`: this file, `update.sh` and `install.sh`; for the iPhone app
+  `ios-device.sh` (puts the owner's identity on the iOS project and takes it
+  off), `ios-icon.swift` (the amber icon it draws), `ios-install.sh` (build,
+  sign and install), `ios.local.env.example`, and `.gitignore`, which keeps
+  `ios.local.env` and the originals in `.ios-device/` out of git.
 
 Upstream files edited (these are where a rebase can conflict):
 
@@ -46,8 +50,8 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/electron/auto-update.mjs` | `isAutoUpdateSupported` is always false; the update dialog's download refuses |
 | `packages/electron/main.mjs` | the Help menu's "Keyboard shortcuts" item loses its `Cmd+.` / `Ctrl+.` accelerator, so `⌘.` reaches the page (the fork's Inbox key); File > New Worktree loses `Cmd+Shift+N` / `Ctrl+Shift+N`, which opens the Inbox's new-thread flow instead; the macOS app menu's Hide loses `Cmd+H`, which goes home |
 | `packages/sdk/src/service-host.ts`, `packages/sdk/src/service-host-schemas.ts` | a service's `sessions.start` also takes `lead`, `worktree`, `branch`, `folder`, `link` and `skills` (at most 20 names), and its answer may carry `linked` |
-| `packages/web/server/lib/openchamber-control/contracts.ts`, `service.ts` | `session.create` carries `skills` to the sessions route (same lines, no new ones) |
-| `packages/web/server/lib/openchamber-sessions/routes.ts` | the first prompt of a created session goes through `sendPromptWithSkillsFork` with the request's `skills` (same line count) |
+| `packages/web/server/lib/openchamber-control/contracts.ts`, `service.ts` | every session action (`session.create`, `session.send`, `session.fork`) carries `skills` to the sessions route (same lines, no new ones) |
+| `packages/web/server/lib/openchamber-sessions/routes.ts` | the prompt a request sends goes through `sendPromptWithSkillsFork` with the request's `skills`: the first prompt of a created session, and the prompt `send` and `fork` give an existing session (same line count) |
 | `packages/ui/src/lib/guests/start-session.ts` | an extension's first message (`startSession`) attaches its `$skill` mentions through `guestMessageSkills` |
 | `packages/web/server/lib/guests/service-host-api.ts` | `sessions.start` links `link` to the created session through `session.link`; a failed link answers `linked: false` and keeps the session |
 | `packages/ui/src/lib/shortcuts/config.ts` | `abort_run` (stop the running agent) is `ctrl+alt+x` instead of `escape` |
@@ -70,8 +74,31 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/web/server/lib/notifications/push-tags.ts` | 2 lines, none added: the import on the `inputs.js` import line (3), and `settleWhileDesktopVisibleFork(…)` after `persist();` in `clear` (209) |
 | `packages/web/server/lib/notifications/runtime.ts` | 2 lines, none added: the import on the `push-fanout.js` import line (13), and `setGetIsWindowFocused` wraps the desktop's focus check with `focusGateFork` (304) |
 | `packages/web/test/isolated-data-dir.ts` | 1 line, none added: each web test file gets its own `OPENCHAMBER_INBOX_APNS_CONFIG`, so no test reads the real fork config |
+| `packages/mobile/ios/App/Podfile.lock` | `GoogleUtilities` 8.1.4 → 8.1.5 (5 lines), as `pod install` resolves the current plugin podspecs on every `mobile:sync`; a restored 8.1.4 lock fails the Pods manifest check and leaves the tree dirty after a sync. A rebase onto a release that changes the lock conflicts here: take upstream's lock and let the next sync rewrite it |
 | `packages/ui/src/components/sections/openchamber/NotificationSettings.tsx` | 2 lines: the `ForkInboxPushSetting` import on the `@/lib/utils` import line (8), and `<ForkInboxPushSetting />` after the background push section (603) |
 | `packages/web/server/lib/notifications/runtime.ts`, `routes.ts`, `packages/web/test/isolated-data-dir.ts` (sub-agent setting) | 3 more lines changed, none added: `holdsForSubagentsFork(…)` around `isPausedForSubagents` in the idle check (`runtime.ts` 587), `keepsThroughSubagentRunsFork(pushTags, claim)` after the ready claim (657), and the route's import on the `settings-write-queue.js` import line (`routes.ts` 3); the runtime import (`runtime.ts` 13), the route registration (`routes.ts` 105) and the test settings path sit on lines the iPhone setting already changed (`packages/web/server/lib/notifications/FORK.md`) |
+
+### Compatibility notes
+
+- `PluginPane.tsx` turns on document reuse for `surface === 'page'`, so every
+  extension's full-screen page over the relay, not only the Inbox's home,
+  shows the document kept for its frame key instead of reading it again. That
+  is safe: the key holds the server, extension, entry, version, `revision` and
+  grants, the kept document is the extension's own files as read (no grant or
+  token inside), at most 16 documents and 32 million characters are kept, and
+  `relayDocuments.ts` drops them all whenever the event stream connects again,
+  which a server restart (where a folder install's `revision` counts from 0
+  again) always causes. What a page loses is only a read: an edit the server
+  never noticed shows after the next reconnect.
+- The iPhone push setting's focus gate wraps the desktop's focus check where
+  upstream's desktop host hands it over, `setGetIsWindowFocused` (notifications
+  `runtime.ts` 304, called by `applyDesktopHostOptions`). If upstream passes it
+  through `createNotificationTriggerRuntime`'s `getIsWindowFocused` dependency
+  instead, the check reaches the runtime unwrapped: with the setting on, a turn
+  that ends while the window has the focus sends the fork's iPhone nothing, and
+  nothing reports it. `apns-while-visible.fork.test.js` ("lets a focused-window
+  notification reach the fork app alone") hands the check over through
+  `applyDesktopHostOptions` and fails when the hand-over moves or loses the wrap.
 
 Upstream tests that fail on purpose and are not run by `update.sh`:
 `packages/electron/scripts/canary-build-config.test.mjs` (expects the official
@@ -316,8 +343,21 @@ Back to the official app: quit OpenChamber Inbox and open OpenChamber. Its
 data is the same, so sessions and settings are where they were. Things the
 two apps share or hand over (see the identity notes below) settle themselves
 on the official app's first launch. To remove the fork completely, delete
-`/Applications/OpenChamber Inbox.app`; the fork keeps no data of its own beyond
-the sidebar view choice in the app's local storage.
+`/Applications/OpenChamber Inbox.app`. The fork's own data stays behind and
+the official app ignores it:
+
+- in the app's local storage: `fork-sidebar-view`, `fork-home` (home's two
+  settings and whether home hid the sidebar), `fork-read-position` (where each
+  thread was read to, on this device), and on the phone and in hosted mobile
+  web `fork-phone-sidebar-view`;
+- `~/.config/openchamber/apns-tokens.fork.json`: the fork iPhone app's push
+  registrations;
+- `~/.config/openchamber-inbox/`: `apns.json` and the `.p8` key if you set up
+  pushes, and `settings.json` (the sub-agent notice setting).
+
+Delete those files and folder by hand to remove every trace; the local storage
+keys go with `~/Library/Application Support/OpenChamber`, which the official
+app uses too, so leave them unless you clear it for both.
 
 ### Identity notes: what still collides with the official app
 
