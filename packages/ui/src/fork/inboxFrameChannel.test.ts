@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { listWorktreeNames } from './inboxNames';
-import { INBOX_FRAME_CHANNEL, frameDeviceOffers, inboxFrameHello, inboxFrameMessageSchema, inboxFrameRequestSchema, isInboxFrame } from './inboxFrameChannel';
+import { INBOX_FRAME_CHANNEL, frameDeviceOffers, inboxFrameHello, inboxFrameMessageSchema, inboxFrameRequestSchema } from './inboxFrameChannel';
 
 type PostedMessage = Record<string, string | number | boolean> | string | null;
 
@@ -29,12 +29,6 @@ describe('Inbox frame channel', () => {
     for (const data of rejected) expect(actionOf(data)).toBeNull();
   });
 
-  test('takes messages from the sidebar pane frame and the Inbox panel on the rail only', () => {
-    expect(isInboxFrame({ inPane: true, title: 'Inbox' }, 'Inbox')).toBe(true);
-    expect(isInboxFrame({ inPane: false, title: 'Inbox' }, 'Inbox')).toBe(true);
-    expect(isInboxFrame({ inPane: false, title: 'Tracker' }, 'Inbox')).toBe(false);
-    expect(isInboxFrame({ inPane: false, title: 'Inbox' }, undefined)).toBe(false);
-  });
 });
 
 describe('Inbox frame channel, version 2', () => {

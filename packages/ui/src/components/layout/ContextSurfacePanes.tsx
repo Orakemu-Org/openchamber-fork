@@ -49,7 +49,7 @@ import { useClosingZoneTab } from './useClosingZoneTab';
 import { isZoneDisplaced } from './zoneFitWatch';
 import { isZoneExposed } from './zoneInteractiveContext';
 import { ZonePane } from './ZonePane';
-import { guestPaneVisibility } from './guestPaneVisibility';
+import { guestPaneVisibility } from './guestPaneVisibility'; import { ForkInboxPanelMark } from '@/fork/ForkInboxPanelMark';
 import { PauseClock } from '@/components/ui/pause-clock';
 
 const GitView = lazyWithChunkRecovery(() => import('@/components/views/GitView').then((m) => ({ default: m.GitView })));
@@ -596,7 +596,7 @@ export const ContextSurfacePanes: React.FC = () => {
             inert={paneVisibility.inert}
           >
             <React.Suspense fallback={null}>
-              <GuestPanelContent mode={tab.mode} sharedSurface={sharedSurface} docking={docking ?? null} surfaceMounted={surfaceMounted} panelOpen={Boolean(panelState && getZoneView(panelState, pluginZone.zone).isOpen) || isZoneDisplaced(directoryKey, pluginZone.zone)} />
+              <ForkInboxPanelMark mode={tab.mode}><GuestPanelContent mode={tab.mode} sharedSurface={sharedSurface} docking={docking ?? null} surfaceMounted={surfaceMounted} panelOpen={Boolean(panelState && getZoneView(panelState, pluginZone.zone).isOpen) || isZoneDisplaced(directoryKey, pluginZone.zone)} /></ForkInboxPanelMark>
             </React.Suspense>
           </ZonePane>
         );

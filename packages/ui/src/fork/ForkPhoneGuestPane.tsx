@@ -89,7 +89,7 @@ const InboxHomePane: React.FC<PaneProps> = (props) => {
   };
 
   return (
-    <div ref={rootRef} className="flex h-full flex-col">
+    <div ref={rootRef} data-fork-phone-home="" className="flex h-full flex-col">
       <div className="min-h-0 flex-1"><PluginPane {...props} /></div>
       {title === null ? null : <BackToThread title={title} />}
       {slots && status ? createPortal(

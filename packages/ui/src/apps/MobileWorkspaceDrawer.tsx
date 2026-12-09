@@ -25,7 +25,7 @@ import { usePhoneGuestPanelModes } from '@/hooks/useGuestSurfaces';
 import { useGuestBadgeStore } from '@/lib/guests/badge-store';
 import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
 import { useGuestsStore } from '@/lib/guests/store';
-import { guestHasSharedSurface, guestSurfaceDocking } from '@/lib/guests/surfaces';
+import { guestHasSharedSurface, guestSurfaceDocking } from '@/lib/guests/surfaces'; import { ForkInboxPanelMark } from '@/fork/ForkInboxPanelMark';
 import { getRuntimeUrlResolver } from '@/lib/runtime-url';
 import { isPluginContextPanelMode, pluginIdFromMode, type PluginContextPanelMode } from '@/lib/surfaces/modes';
 import type { ProjectRef } from '@/lib/projectContextApi';
@@ -351,12 +351,12 @@ export const MobileWorkspaceDrawer: React.FC<{
             <div key={mode} className={cn('h-full', tab !== mode && 'hidden')}>
               <ErrorBoundary>
                 <React.Suspense fallback={null}>
-                  <GuestPanelContent
+                  <ForkInboxPanelMark mode={mode}><GuestPanelContent
                     mode={mode}
                     sharedSurface={guestHasSharedSurface(guest)}
                     docking={guestSurfaceDocking(guest)}
                     surfaceMounted={open && tab === mode}
-                  />
+                  /></ForkInboxPanelMark>
                 </React.Suspense>
               </ErrorBoundary>
             </div>
