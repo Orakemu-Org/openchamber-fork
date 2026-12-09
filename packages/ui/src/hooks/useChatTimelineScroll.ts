@@ -20,7 +20,7 @@ import {
     type PositionTarget,
     type ViewportAnchorAlignment,
 } from '@/components/chat/lib/scroll/messageViewportAnchor';
-import { canRestoreDesktopScrollFromFullHistory, captureScrollOnStorageFlush, readSessionScrollPosition, rememberSessionViewport } from '@/components/chat/lib/scroll/sessionScrollMemory';
+import { canRestoreDesktopScrollFromFullHistory, captureScrollOnStorageFlush, readSessionScrollPosition, rememberSessionViewport } from '@/components/chat/lib/scroll/sessionScrollMemory'; import { unseenTargetFork, useReadPositionFork } from '@/fork/readPosition';
 import {
     isWaitingPageRevealPending,
     pendingWaitingPageID,
@@ -876,7 +876,7 @@ export const useChatTimelineScroll = ({
         };
     }, [isLiveFollowActive, realContentOverflowsViewport, scrollNode]);
 
-    const lastSessionKeyRef = React.useRef<string | null>(null);
+    const lastSessionKeyRef = React.useRef<string | null>(null); useReadPositionFork(scrollNode, currentSessionId, listRef);
     React.useLayoutEffect(() => {
         if (!currentSessionId || !currentSessionKey || currentSessionKey === lastSessionKeyRef.current) {
             return;
@@ -905,14 +905,14 @@ export const useChatTimelineScroll = ({
         if (scrollRef.current === scrollNode && (handledEntryRef.current?.key !== currentSessionKey || rebuilt)) {
             handledEntryRef.current = { key: currentSessionKey, node: new WeakRef(scrollNode) };
             const linkRequest = peekMessageFocus(currentSessionIdRef.current, pinned);
-            if (linkRequest?.messageId === null) goToBottom('instant', { takeViewport: true });
+            const unseen = unseenTargetFork(currentSessionIdRef.current, scrollNode, listRef.current, linkRequest, pinned); if (linkRequest?.messageId === null && !unseen) goToBottom('instant', { takeViewport: true });
             const pageRequested = !pinned && isWaitingPageRevealPending(currentSessionIdRef.current);
             const remembered = pageRequested ? null : readSessionScrollPosition(currentSessionKey);
-            const target: PositionTarget | null = linkRequest
+            const target: PositionTarget | null = linkRequest && !unseen
                 ? messageFocusTarget(linkRequest, scrollNode)
-                : (pageRequested ? null : unreadStartTarget(messageListRef.current?.unreadReplyStart?.(), listRef.current?.getState(), scrollNode, listFooterSizeRef.current))
+                : (unseen ? { kind: 'remembered', anchor: unseen } : pageRequested ? null : unreadStartTarget(messageListRef.current?.unreadReplyStart?.(), listRef.current?.getState(), scrollNode, listFooterSizeRef.current))
                     ?? (remembered ? { kind: 'remembered', anchor: remembered } : null);
-            lateUnreadRef.current = linkRequest || pageRequested || target?.kind === 'unread' || sessionIsWorkingRef.current ? null : { key: currentSessionKey, generation: userGenerationRef.current };
+            lateUnreadRef.current = linkRequest || pageRequested || unseen || target?.kind === 'unread' || sessionIsWorkingRef.current ? null : { key: currentSessionKey, generation: userGenerationRef.current };
             if (target && showPositionTarget(target, scrollNode, currentSessionKey, revealGate, releaseReveal)) {
                 restoredEntryKeyRef.current = currentSessionKey;
                 return () => releaseReveal?.();

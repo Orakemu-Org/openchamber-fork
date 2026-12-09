@@ -570,3 +570,75 @@ message box CodeMirror cancels its own bindings of the H key (macOS `Ctrl-H`,
 delete backward), so home would not open from the chat. The capture listener
 that takes over `mod+shift+n` takes the home key as well, before the editor
 sees it.
+
+## Where a thread opens
+
+`readPosition.ts` opens a thread where the owner stopped reading, on the
+desktop and the phone alike, and records how far they read.
+
+- A message is seen once its bottom was on screen, above the composer
+  floating over the transcript, while its thread showed and the app was in
+  front: the window focused and visible, and no full-screen page, home or
+  Settings over the chat. An answer still being written is never seen. Looks
+  run 400 ms after scrolling stops and every 500 ms while the content grows,
+  never in the first 700 ms after a thread shows, while its opening position
+  settles.
+- The record per thread holds the newest message seen (`seen`) and the
+  furthest point read in a message after it (`reached`): the bottom edge of
+  the screen, as a distance below the top of the row it fell in. Both only
+  move forward; a reached point goes once its message is seen. It lives in
+  the device's local storage under `fork-read-position`, the 500 threads read
+  last, keyed by session id.
+- On entry `useChatTimelineScroll` asks `unseenTargetFork` first. After
+  `seen`, the first message that starts a row of its own opens 56 px below
+  the top fade, under a "New since you last read" divider. Folded work has no
+  row, so a turn that finished meanwhile opens at its answer. A message the
+  owner started (`reached`) opens with that point 48 px below the fade, two
+  lines of what they read above it, and the divider goes to the next message;
+  when that row is gone (a text cut into rows once it finished), it opens at
+  the message's top.
+- With no record on this device, OpenCode's viewed watermark from before the
+  visit stands in, taken when the thread is selected. A thread never viewed
+  anywhere opens at its last prompt, without a divider. With nothing new,
+  upstream decides: a remembered position, else the end.
+- The Inbox's plain open (an extension focus request without a message),
+  which upstream sends to the end, gives way, and so does a message link into
+  the unread part, which is what a push tap sends (the turn's reply). Both
+  requests are settled, so the column's link effect does not run them after.
+  A link to a message already read keeps upstream's handling, and so does a
+  waiting page.
+- The opening position is upstream's remembered-position restore, so the
+  follow is released and the jump-to-latest button shows: output streaming in
+  below does not move the reader.
+- The divider is a pseudo-element in the text column of a row, drawn by a
+  style element scoped to that list (`data-fork-read-scope`). Above a prompt
+  it is the `::after` of the row before, because a prompt's row sticks to the
+  top while its turn scrolls; two prompts in a row get none. It goes when the
+  list's column moves on and is chosen again on every entry.
+
+Upstream hooks, all in `hooks/useChatTimelineScroll.ts` (over the size limit,
+so same-line edits): the import on the `sessionScrollMemory` import line;
+`useReadPositionFork(...)` on the `lastSessionKeyRef` line; on entry
+`unseenTargetFork(...)` before upstream's guest `focusEnd()`, which it skips
+when there is a target, the target taking the remembered position's place,
+and a link request yielding to it.
+
+### Decisions
+
+#### Why the read record lives on the device and not on the server
+
+The phone reaches the Mac through the relay, and a record on the server
+would need a route, a store and its own sync, all in upstream files. Local
+storage per client needs none, survives a restart, and the cost is that a
+thread read on the phone still shows its divider on the desktop. OpenCode's
+`time.viewed` already crosses devices, so a thread opened first on a device
+uses it; it is too coarse to win over a record here, because opening a thread
+marks it viewed whether or not the owner read anything.
+
+#### Why the viewed watermark is taken when a thread is selected
+
+Upstream keeps the watermark from before a visit (`readVisitBaseline`) until
+the visit ends, but the chat's session key settles a frame or two after the
+selection and its holder ends the visit then, before the transcript mounts.
+Read at entry, it already said viewed. The fork reads it in the selection
+store's update, before the selection's own `markSessionViewed`.
