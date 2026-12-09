@@ -13,6 +13,11 @@ export const returnKeyboardToChat = () => {
   focusChatInput();
 };
 
+export const focusSidebarInbox = () => {
+  openSidebar();
+  useForkSidebarViewStore.getState().requestFrameFocus();
+};
+
 export const toggleSidebarView = () => {
   const store = useForkSidebarViewStore.getState();
   const next = store.view === 'inbox' ? 'sessions' : 'inbox';

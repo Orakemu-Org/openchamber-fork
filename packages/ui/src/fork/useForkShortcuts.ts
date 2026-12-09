@@ -2,35 +2,21 @@ import React from 'react';
 
 import { toast } from '@/components/ui/toast';
 import { useGuestActions } from '@/hooks/useGuestSurfaces';
-import { hasActiveSelectionToolbar } from '@/lib/addSelectionToChat';
 import { guestSessionActions, type GuestActionEntry } from '@/lib/guests/actions';
 import { runGuestSessionAction } from '@/lib/guests/session-action';
 import { useI18n } from '@/lib/i18n';
 import { isIMECompositionEvent } from '@/lib/ime';
-import { shortcutRegistry } from '@/lib/shortcuts';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
 
 import { matchForkShortcut, matchTakenOverShortcut, type ForkShortcutCommand } from './forkShortcuts';
-import { openSidebar, returnKeyboardToChat, toggleSidebarView } from './forkFocus';
+import { focusSidebarInbox, openSidebar, returnKeyboardToChat, toggleSidebarView } from './forkFocus';
 import { toggleHome } from './home';
+import { keysOwnedElsewhere } from './keysOwned';
 import { createNumberKeys, mountedInboxFrame, postInboxEvent } from './inboxNumbers';
 import { INBOX_GUEST_ID } from './inboxGuest';
 import { useForkSidebarViewStore } from './sidebarView';
-
-const POPUPS = '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]';
-
-const ownsKeys = (popup: Element): boolean => (
-  popup.getClientRects().length > 0
-  && (popup.getAttribute('aria-modal') === 'true' || !document.getElementById('root')?.contains(popup))
-);
-
-export const keysOwnedElsewhere = (): boolean => (
-  shortcutRegistry.isSuspended()
-  || hasActiveSelectionToolbar()
-  || Array.from(document.querySelectorAll(POPUPS)).some(ownsKeys)
-);
 
 type ShortcutContext = {
   inboxAvailable: boolean;
@@ -86,8 +72,7 @@ const runCommand = (command: ForkShortcutCommand, context: ShortcutContext) => {
         toast.info(INBOX_INACTIVE);
         return;
       }
-      openSidebar();
-      viewStore.requestFrameFocus();
+      focusSidebarInbox();
       return;
     case 'go-home':
       if (!context.inboxAvailable) {

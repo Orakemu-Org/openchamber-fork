@@ -85,6 +85,11 @@ rebase onto a new release touches as few upstream lines as possible.
   only while an Inbox shows (`inboxNumbers.ts`).
 - `useInboxFrameFocus.ts`, `useInboxPeekGuard.ts`: frame focus for the focus
   key, and hover peek over a frame.
+- `composerLeft.ts`: `←` from an empty composer moves the keyboard to the
+  sidebar Inbox, the path `⌘.` takes (`focusSidebarInbox` in `forkFocus.ts`).
+  `keysOwned.ts`: whether a popup, the selection toolbar or a suspended
+  shortcut registry owns the keys (`keysOwnedElsewhere`), shared by the fork's
+  keys, `←` and Escape-goes-home.
 - `useSessionSearchSwitch.ts`: `mod+k l` (open session list) while the Inbox
   shows.
 - `ForkInboxPushSetting.tsx`: the "OC Inbox on iPhone" section of Settings ›
@@ -112,6 +117,10 @@ rebase onto a new release touches as few upstream lines as possible.
 
 Upstream hooks:
 
+- `components/chat/composer/input/createComposerKeyHandler.ts`: on the
+  `isAnyAutocompleteOpen` line, `leftToInboxFork(e, { text, hasContent, mode,
+  popupOpen, mobile })` returns from the handler when it took the key; its
+  import on the `composer/text` import line.
 - `components/layout/MainLayout.tsx`: the `ForkSidebarBody` import replaces the
   `SessionSidebar` import, and `<ForkSidebarBody …/>` replaces
   `<SessionSidebar …/>` inside `LeftSidebar`.
@@ -307,6 +316,16 @@ iPhone app are in `fork/README.md` at the repository root.
   phase only if no handler called `preventDefault`. Repeats, IME composition
   and modified Escapes never count. On home Escape changes nothing: keys there
   go to the page frame, which keeps its Escape.
+- `←` (no modifier, no repeat) moves the keyboard to the sidebar Inbox only
+  on the desktop, from the main column's composer, when the composer is empty
+  (no text, not even a space, no attachment, no inline comment or reference
+  chip, normal mode: not shell and not `/btw`), no autocomplete is open, no IME
+  composition runs, the sidebar is open on the Inbox view with its frame laid
+  out, and `keysOwnedElsewhere()` is false. Then it runs `⌘.`'s path
+  (`focusSidebarInbox`) and the Inbox puts its cursor on the open thread's
+  card as it does for `⌘.`; the key does not reach the editor. Otherwise the
+  composer's own handling goes on unchanged. A hidden or peeking sidebar, or
+  the Sessions view, never opens for it: `⌘.` does that.
 - `mod+shift+n` is taken in a window capture listener before upstream's
   bubble-phase handler sees it, only while the Inbox is available and no
   portalled or modal popup owns the keys. It opens the sidebar on the Inbox,
@@ -440,6 +459,15 @@ The desktop's `fork-sidebar-view` starts on Sessions and is switched by keys;
 the phone starts on the Inbox and has no keys. One shared value would make one
 device's choice the other's default in hosted web, where both share the
 browser's storage.
+
+### Why `←` is decided inside the composer's key handler and not in a window listener
+
+Whether the composer is empty depends on its draft text, attachments,
+inline drafts, mode and open autocomplete, all of which live in the
+composer's hooks; a window listener would have to guess them from the DOM, and
+CodeMirror's own `←` handling runs before the event reaches the window. One
+call on an existing line of `createComposerKeyHandler.ts` hands the fork those
+values, and the rules stay in `composerLeft.ts`.
 
 ### Why a window listener and not entries in the shortcut schema
 

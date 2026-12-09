@@ -18,7 +18,7 @@ import { shouldSubmitEnter } from '../../composer/keyboardPolicy';
 import { getDropdownNavigationKey } from '@/components/ui/dropdown-navigation';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { eventMatchesShortcut, getEffectiveShortcutCombo, normalizeCombo } from '@/lib/shortcuts';
-import { getMarkdownAutoPairEdit, getOrderedListContinuationEdit } from '../../composer/text';
+import { getMarkdownAutoPairEdit, getOrderedListContinuationEdit } from '../../composer/text'; import { leftToInboxFork } from '@/fork/composerLeft';
 
 type Dependencies = {
     largePasteState: Pick<ReturnType<typeof useComposerLargePasteState>, 'largeTextPasteGesture'>;
@@ -155,7 +155,7 @@ export function createComposerKeyHandler({
             return;
         }
 
-        const isAnyAutocompleteOpen = openAutocomplete !== null;
+        const isAnyAutocompleteOpen = openAutocomplete !== null; if (leftToInboxFork(e, { text: message, hasContent: getCurrentInputSnapshot().hasContent, mode: isBtwActive ? 'btw' : inputMode, popupOpen: isAnyAutocompleteOpen, mobile: isMobile })) return;
         const cursorAtStart = composerRef.current?.getSelection().start === 0 && composerRef.current?.getSelection().end === 0;
         const cursorAtEnd = composerRef.current?.getSelection().start === message.length && composerRef.current?.getSelection().end === message.length;
         const canNavigateHistoryUp = !isAnyAutocompleteOpen && (message.length === 0 || cursorAtStart);
