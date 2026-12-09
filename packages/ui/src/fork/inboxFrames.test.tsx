@@ -207,4 +207,14 @@ describe('Inbox frames', () => {
     expect(posts.get(transcriptFake)).toEqual([]);
   });
 
+
+  test('a pending new-thread event goes to the sidebar pane\'s hello only', async () => {
+    await render(<Channel pane={{ current: sidebarPane }} device="desktop" />);
+    act(() => useForkSidebarViewStore.getState().sendFrameEvent('new-thread'));
+    posts.get(sidebarFrame)?.splice(0);
+    await send(home, { channel: INBOX_FRAME_CHANNEL, v: 2, id: 'h1', action: 'hello' });
+    expect(posts.get(home)?.[0]).toMatchObject({ result: { pending: [] } });
+    await send(sidebarFrame, { channel: INBOX_FRAME_CHANNEL, v: 2, id: 'h2', action: 'hello' });
+    expect(posts.get(sidebarFrame)?.[0]).toMatchObject({ result: { pending: ['new-thread'] } });
+  });
 });

@@ -39,7 +39,7 @@ interface NotificationRouteDependencies extends Pick<PushRuntime,
   removeApnsToken?: (token: string, deviceToken: string) => Promise<void>;
   clearPendingPushBadge?: () => void;
   clearSessionPushNotifications?: (sessionId: string, options?: { viewed?: boolean }) => Promise<void>;
-  getUiNotificationClients: () => Set<NotificationResponse>;
+  getUiNotificationClients: () => Set<NotificationResponse>; tunnelAuthController?: Parameters<typeof registerWhileDesktopVisibleRouteFork>[1];
   writeSseEvent: (res: SseWriter, payload: { type: string; properties: { uiToken: string } }) => void;
   getPendingBlockingRequestsSnapshot?: SessionRuntime['getPendingBlockingRequestsSnapshot'];
   getSessionContextSnapshot?: SessionRuntime['getSessionContextSnapshot'];
@@ -102,7 +102,7 @@ export const registerNotificationRoutes = (app: {
     isSessionStatusComplete,
     setPushInitialized,
     isLocalOnlyPushRequest,
-  } = dependencies; registerWhileDesktopVisibleRouteFork(app); registerSubagentReadyRouteFork(app);
+  } = dependencies; registerWhileDesktopVisibleRouteFork(app, dependencies.tunnelAuthController); registerSubagentReadyRouteFork(app, dependencies.tunnelAuthController);
 
   const ensureSessionWatcher = async () => {
     if (!ensureGlobalWatcherStarted) {

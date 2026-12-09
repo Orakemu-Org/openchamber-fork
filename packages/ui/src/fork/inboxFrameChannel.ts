@@ -12,7 +12,7 @@ import { useForkSidebarViewStore } from './sidebarView';
 import { availableSkillsFor, skillMentionsIn } from './guestSkills';
 import { NameError, renameSession, renameWorktreeTask, worktreeNames } from './inboxNames';
 import { readUsage, type UsageReply } from './inboxUsage';
-import { inboxFrameOf, sidebarPaneFrame } from './inboxFrames';
+import { inboxFrameOf, isSidebarPaneFrame, sidebarPaneFrame } from './inboxFrames';
 import { usePhoneHomeStatusStore } from './phoneHomeStatus';
 
 export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
@@ -122,11 +122,11 @@ const openDraft = async (projectId: string, worktree: boolean, device: InboxFram
   if (device === 'desktop') returnKeyboardToChat();
 };
 
-const answer = async (request: InboxFrameRequest, device: InboxFrameDevice): Promise<InboxFrameResult> => {
+const answer = async (request: InboxFrameRequest, device: InboxFrameDevice, fromSidebarPane: boolean): Promise<InboxFrameResult> => {
   if (!frameDeviceOffers(device, request.action)) throw new ChannelError('NOT_SUPPORTED', 'This device has no such action.');
   switch (request.action) {
     case 'hello': {
-      const pending = device === 'desktop' ? useForkSidebarViewStore.getState().takeFrameEvent(Date.now()) : null;
+      const pending = device === 'desktop' && fromSidebarPane ? useForkSidebarViewStore.getState().takeFrameEvent(Date.now()) : null;
       return inboxFrameHello(device, pending ? [pending.name] : []);
     }
     case 'new-thread':
@@ -182,7 +182,7 @@ const answerFrame = async (frame: HTMLIFrameElement, request: InboxFrameRequest,
   const target = frame.contentWindow;
   if (!target) return;
   try {
-    const result = await answer(request, device);
+    const result = await answer(request, device, isSidebarPaneFrame(frame));
     target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, replyTo: request.id, ok: true, result }, '*');
   } catch (error) {
     const known = error instanceof ChannelError || error instanceof NameError ? error : new ChannelError('FAILED', 'The request failed.');

@@ -4,7 +4,7 @@ import os from 'node:os';
 import nodePath from 'node:path';
 import { z } from 'zod';
 
-import { isThisComputerFork, type ForkRouteHandler } from './apns-while-visible.fork.js';
+import { isThisComputerFork, type ForkRouteHandler, type RequestScopeFork } from './apns-while-visible.fork.js';
 import { hasErrorMessage, isJsonObject } from './inputs.js';
 import type { JsonValue } from './contracts.js';
 import type { createPushTags, PushClaim } from './push-tags.js';
@@ -89,14 +89,14 @@ const writeSetting = async (value: boolean) => {
 export const registerSubagentReadyRouteFork = (app: {
   get: (route: string, handler: ForkRouteHandler) => void;
   post: (route: string, handler: ForkRouteHandler) => void;
-}) => {
+}, tunnelAuth: RequestScopeFork) => {
   app.get(NOTIFY_WHILE_SUBAGENTS_RUN_ROUTE_FORK, async (req, res) => {
-    if (!isThisComputerFork(req)) return res.status(403).json({ error: 'Only this computer can read this setting' });
+    if (!isThisComputerFork(req, tunnelAuth)) return res.status(403).json({ error: 'Only this computer can read this setting' });
     res.json({ [SETTING_KEY]: notifiesWhileSubagentsRunFork() });
   });
 
   app.post(NOTIFY_WHILE_SUBAGENTS_RUN_ROUTE_FORK, async (req, res) => {
-    if (!isThisComputerFork(req)) return res.status(403).json({ error: 'Only this computer can change this setting' });
+    if (!isThisComputerFork(req, tunnelAuth)) return res.status(403).json({ error: 'Only this computer can change this setting' });
     const body = settingBodySchema.safeParse(req.body);
     if (!body.success) return res.status(400).json({ error: `${SETTING_KEY} must be true or false` });
     try {

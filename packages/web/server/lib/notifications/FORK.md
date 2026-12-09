@@ -40,7 +40,8 @@ Hooks in upstream files:
 | --- | --- |
 | `packages/web/server/runtime.ts` | `createApnsSplitFork` imported on the `registerNotificationRoutes` import line, and `apnsRuntime` created by `createApnsSplitFork(createApnsRuntime, {…})` (2 lines changed, none added) |
 | `apns-runtime.ts` | optional dependency `directConfigFork`: when given, the relay is off and the APNs config comes from it alone (3 lines changed, none added) |
-| `routes.ts` | `POST /api/push/apns-token` passes `body.topic` to `addOrUpdateApnsToken` (2 lines changed); `registerWhileDesktopVisibleRouteFork(app)` on the `} = dependencies;` line and its import on the `node:http` import line (2 lines changed, none added) |
+| `routes.ts` | `POST /api/push/apns-token` passes `body.topic` to `addOrUpdateApnsToken` (2 lines changed); `registerWhileDesktopVisibleRouteFork(app, dependencies.tunnelAuthController)` on the `} = dependencies;` line and its import on the `node:http` import line (2 lines changed, none added); the optional dependency `tunnelAuthController` on the `getUiNotificationClients` line of the dependency type (1 line changed, none added) |
+| `packages/web/server/lib/server-frame/bootstrap-runtime.ts` | `registerNotificationRoutes` also gets `tunnelAuthController`, on its `uiAuthController,` line (1 line changed, none added), so the fork's routes classify tunnel requests as upstream's local diagnostics do |
 | `push-fanout.ts` | the phone branch's condition `interactiveVisible` becomes `interactiveVisible && !sendsWhileDesktopVisibleFork(…)`, so with the setting on the send runs as when no window is visible and the split routes it to the fork's runtime alone; its import on the `push-seal.js` import line (2 lines changed, none added) |
 | `push-tags.ts` | `settleWhileDesktopVisibleFork(…)` after `persist();` in `clear`; its import on the `inputs.js` import line (2 lines changed, none added) |
 | `runtime.ts` (notifications) | `setGetIsWindowFocused` stores the desktop's focus check wrapped by `focusGateFork`; its import on the `push-fanout.js` import line (2 lines changed, none added) |
@@ -178,7 +179,11 @@ only.
   is dropped by upstream's cooldown, which the first one now started.
 - The route answers two booleans, `configured` and `whileDesktopVisible`, and
   only to a loopback request that came through no relay, tunnel or proxy, the
-  test upstream's local diagnostics use (`isLocalPeer` in `core-routes.ts`). It
+  test upstream's local diagnostics use (`isLocalPeer` in `core-routes.ts`):
+  a peer of `127.0.0.1`, `::1` or `::ffff:127.0.0.1`, no relay connection
+  header or provenance, no forwarding header, and the tunnel auth's
+  `classifyRequestScope` answering `local`. The last one catches a tunnel
+  daemon that reaches the server over loopback with the tunnel's host. It
   writes only `whileDesktopVisible`, keeps the other keys, and keeps the file's
   permissions (600 as set up).
 
@@ -339,7 +344,8 @@ writes only its key, keeps the others, creates the folder (700) and the file
 - The setting does not depend on the APNs config: the route answers with or
   without `apns.json`, and the row shows in either case.
 - The route answers and writes only for a loopback request that came through no
-  relay, tunnel or proxy, the rule of the iPhone setting's route.
+  relay, tunnel or proxy, the rule of the iPhone setting's route (the same
+  check, tunnel classification included).
 
 ## Decisions
 

@@ -24,6 +24,7 @@ type Divider = { readonly rowKey: string; readonly at: 'before' | 'after' };
 type TargetRow = MessageMark & { readonly head: boolean; readonly slice?: string; readonly divider: Divider | null };
 
 type ReadTimeline = {
+    readonly sessionIds: ReadonlySet<string>;
     readonly messages: ReadonlyMap<string, ReadMessage>;
     readonly targets: readonly TargetRow[];
     readonly slicesByMessage: ReadonlyMap<string, ReadonlySet<string>>;
@@ -52,6 +53,7 @@ const storedSchema = z.array(z.tuple([z.string().min(1), recordSchema]));
 
 const messageInfoSchema = z.object({
     id: z.string().min(1),
+    sessionID: z.string().optional(),
     role: z.string(),
     time: z.object({ created: z.number().finite(), completed: z.number().optional() }),
 });
@@ -71,13 +73,21 @@ const rowSchema = z.discriminatedUnion('kind', [
 type Row = z.infer<typeof rowSchema>;
 type MessageInfo = z.infer<typeof messageInfoSchema>;
 
-const readStored = (): Map<string, ReadRecord> => {
+let storedCopy: { readonly raw: string | null; readonly records: Map<string, ReadRecord> } | null = null;
+
+const parseStored = (raw: string | null): Map<string, ReadRecord> => {
     try {
-        const parsed = storedSchema.safeParse(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]'));
+        const parsed = storedSchema.safeParse(JSON.parse(raw ?? '[]'));
         return new Map(parsed.success ? parsed.data.slice(-KEPT_SESSIONS) : []);
     } catch {
         return new Map();
     }
+};
+
+const readStored = (): Map<string, ReadRecord> => {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (storedCopy?.raw !== raw) storedCopy = { raw, records: parseStored(raw) };
+    return storedCopy.records;
 };
 
 export const readReadRecord = (sessionId: string): ReadRecord | null => {
@@ -112,17 +122,20 @@ export const mergeReadRecord = (current: ReadRecord | null, look: ReadRecord): R
 const sameRecord = (a: ReadRecord | null, b: ReadRecord): boolean => JSON.stringify(a ?? {}) === JSON.stringify(b);
 
 export const recordRead = (sessionId: string, look: ReadRecord): boolean => {
-    const stored = readStored();
-    const current = stored.get(sessionId) ?? null;
+    const current = readStored().get(sessionId) ?? null;
     const next = mergeReadRecord(current, look);
     if (sameRecord(current, next)) return false;
-    stored.delete(sessionId);
-    stored.set(sessionId, next);
+    const records = new Map(readStored());
+    records.delete(sessionId);
+    records.set(sessionId, next);
+    const kept = [...records].slice(-KEPT_SESSIONS);
+    const raw = JSON.stringify(kept);
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify([...stored].slice(-KEPT_SESSIONS)));
+        localStorage.setItem(STORAGE_KEY, raw);
     } catch {
         return false;
     }
+    storedCopy = { raw, records: new Map(kept) };
     return true;
 };
 
@@ -155,9 +168,11 @@ const parseRows = (list: ListRows | null): Row[] | null => {
 
 const timelineOf = (rows: readonly Row[]): ReadTimeline => {
     const messages = new Map<string, ReadMessage>();
+    const sessionIds = new Set<string>();
     const slicesByMessage = new Map<string, Set<string>>();
     const targets: TargetRow[] = [];
     const add = (info: MessageInfo) => {
+        if (info.sessionID) sessionIds.add(info.sessionID);
         if (!messages.has(info.id)) messages.set(info.id, readMessage(info));
     };
     const target = (messageId: string, index: number, slice?: string) => {
@@ -182,7 +197,7 @@ const timelineOf = (rows: readonly Row[]): ReadTimeline => {
         slicesByMessage.set(row.messageId, known);
         if (row.slice === null || row.slice.index === 0) target(row.messageId, index, slice);
     });
-    return { messages, targets, slicesByMessage };
+    return { sessionIds, messages, targets, slicesByMessage };
 };
 
 export const readTimeline = (list: ListRows | null): ReadTimeline | null => {
@@ -317,6 +332,11 @@ export const useReadPositionFork = (scrollNode: HTMLElement | null, sessionId: s
         if (!scrollNode || !sessionId) return;
         const quietUntil = performance.now() + ENTRY_SETTLE_MS;
         let cancelLook: (() => void) | null = null;
+        const recordScreen = () => {
+            const timeline = readTimeline(listRef.current);
+            const ownRows = timeline !== null && [...timeline.sessionIds].every((id) => id === sessionId);
+            if (timeline && ownRows && isChatInFront(scrollNode)) recordRead(sessionId, readScreen(scrollNode, timeline));
+        };
         const look = () => {
             cancelLook = null;
             const wait = quietUntil - performance.now();
@@ -324,8 +344,13 @@ export const useReadPositionFork = (scrollNode: HTMLElement | null, sessionId: s
                 cancelLook = afterDelay(wait, look);
                 return;
             }
-            const timeline = readTimeline(listRef.current);
-            if (timeline && isChatInFront(scrollNode)) recordRead(sessionId, readScreen(scrollNode, timeline));
+            recordScreen();
+        };
+        const lookBeforeLeaving = () => {
+            if (!cancelLook) return;
+            cancelLook();
+            cancelLook = null;
+            if (performance.now() >= quietUntil) recordScreen();
         };
         const afterScroll = () => {
             cancelLook?.();
@@ -342,9 +367,13 @@ export const useReadPositionFork = (scrollNode: HTMLElement | null, sessionId: s
         window.addEventListener('focus', whileGrowing);
         document.addEventListener('visibilitychange', whileGrowing);
         const stopCovers = useUIStore.subscribe(whileGrowing);
+        const stopSwitch = useSessionUIStore.subscribe((state, previous) => {
+            if (previous.currentSessionId === sessionId && state.currentSessionId !== sessionId) lookBeforeLeaving();
+        });
         whileGrowing();
         return () => {
-            cancelLook?.();
+            lookBeforeLeaving();
+            stopSwitch();
             resizes?.disconnect();
             scrollNode.removeEventListener('scroll', afterScroll);
             window.removeEventListener('focus', whileGrowing);

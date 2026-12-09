@@ -66,7 +66,9 @@ rebase onto a new release touches as few upstream lines as possible.
 - `home.ts`, `useForkHome.ts`: home, the Inbox's full-screen page as the app's
   start screen. Going home opens the Inbox page, hides the left sidebar (the
   persisted `hiddenByHome` flag says the fork hid it) and focuses the page
-  frame, again after it loads. Its two settings, "open home at launch" and
+  frame, again after it loads. While home's frame is not there yet it waits
+  for it, only when the Inbox has a page entry, and stops waiting when home
+  closes or after 10 s. The phone's home frame is never focused this way. Its two settings, "open home at launch" and
   "Escape goes home" (both on), are stored here in `localStorage` under
   `fork-home` and read and written by the Inbox over the channel
   (`home-settings`).
@@ -308,8 +310,9 @@ iPhone app are in `fork/README.md` at the repository root.
   bubble-phase handler sees it, only while the Inbox is available and no
   portalled or modal popup owns the keys. It opens the sidebar on the Inbox,
   focuses the frame and sends `new-thread`. The event is kept for 5 s and
-  handed to the next `hello`, because switching the sidebar from Sessions
-  mounts a new frame that cannot hear the push.
+  handed to the next `hello` from the sidebar pane's frame (home's and the
+  rail's never take it), because switching the sidebar from Sessions mounts a
+  new frame that cannot hear the push.
 
 - On the phone the frame channel answers for the drawer's and home's Inbox
   frames and offers no action only a keyboard sends (`return-focus`,
@@ -605,13 +608,18 @@ desktop and the phone alike, and records how far they read.
   Settings over the chat. An answer still being written is never seen. Looks
   run 400 ms after scrolling stops and every 500 ms while the content grows,
   never in the first 700 ms after a thread shows, while its opening position
-  settles.
+  settles. A look still waiting when the owner switches threads runs at the
+  switch, before the transcript changes; one waiting when the column goes runs
+  then. A look counts only rows of its own thread (`sessionID` on the
+  messages), so a column that already shows another thread records nothing.
 - The record per thread holds the newest message seen (`seen`) and the
   furthest point read in a message after it (`reached`): the bottom edge of
   the screen, as a distance below the top of the row it fell in. Both only
   move forward; a reached point goes once its message is seen. It lives in
   the device's local storage under `fork-read-position`, the 500 threads read
-  last, keyed by session id.
+  last, keyed by session id. A parsed copy stays in memory, written through
+  and parsed again only when the stored text differs from what this page last
+  read or wrote (another window, a cleared storage).
 - On entry `useChatTimelineScroll` asks `unseenTargetFork` first. After
   `seen`, the first message that starts a row of its own opens 56 px below
   the top fade, under a "New since you last read" divider. Folded work has no

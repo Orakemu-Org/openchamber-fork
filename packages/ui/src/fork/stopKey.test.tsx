@@ -22,7 +22,7 @@ async function withShortcutsMounted(run: (requests: string[], waitForRequest: (p
     requestListeners.set(pathFragment, resolve);
   });
   const fetchResponse = async (request: Request | URL | string) => {
-    const path = new URL(request instanceof Request ? request.url : request.toString()).pathname;
+    const path = new URL(request instanceof Request ? request.url : request.toString(), 'http://shortcut.test').pathname;
     requests.push(path);
     for (const [fragment, resolve] of requestListeners) {
       if (path.includes(fragment)) {
@@ -33,7 +33,9 @@ async function withShortcutsMounted(run: (requests: string[], waitForRequest: (p
     if (path.endsWith('/event')) {
       return new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } });
     }
-    const data = path.endsWith('/location')
+    const data = path === '/api/session-warming' ? { revision: 0, enabled: false, minutes: 0, sessions: [] }
+      : path === '/api/fs/home' ? { home: '/home/stop-key-test' }
+      : path.endsWith('/location')
       ? { directory, project: { id: 'project', directory, canonical: directory } }
       : path.endsWith('/vcs') ? { data: { branch: { current: 'main', default: 'main' } } }
       : path.endsWith('/session/active') ? { data: {} }

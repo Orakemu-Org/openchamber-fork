@@ -18,6 +18,8 @@ export const inboxFrameOf = (source: MessageEventSource | null): HTMLIFrameEleme
   source === null ? null : framesIn(INBOX_SCOPES).find((frame) => frame.contentWindow === source) ?? null
 );
 
+export const isSidebarPaneFrame = (frame: HTMLIFrameElement): boolean => frame.closest(SIDEBAR_PANE) !== null;
+
 export const sidebarPaneFrame = (): HTMLIFrameElement | null => framesIn(SIDEBAR_PANE)[0] ?? null;
 
 export const homeFrame = (): HTMLIFrameElement | null => framesIn(HOME)[0] ?? null;

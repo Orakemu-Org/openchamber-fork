@@ -194,7 +194,7 @@ export const createBootstrapRuntime = (dependencies: BootstrapDependencies) => {
     registerTtsRoutes(app, { sayTTSCapability });
 
     registerNotificationRoutes(app, {
-      uiAuthController,
+      uiAuthController, tunnelAuthController,
       ensurePushInitialized,
       ensureGlobalWatcherStarted,
       getOrCreateVapidKeys,

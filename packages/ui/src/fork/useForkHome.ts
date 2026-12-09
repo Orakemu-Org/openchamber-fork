@@ -1,7 +1,9 @@
 import React from 'react';
 
+import { useGuestsStore } from '@/lib/guests/store';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { getRuntimeKey } from '@/lib/runtime-switch';
+import { afterDelay } from '@/lib/timing/afterDelay';
 import { isChatCoveredByPage } from '@/stores/ui/navigationActions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -21,6 +23,8 @@ const lastSessionRestoreSettled = (): boolean => {
   return sessions.status === 'error' || (sessions.hasLoaded && !sessions.activeSessions.some((session) => session.id === remembered.sessionId));
 };
 
+const HOME_FRAME_WAIT_MS = 10_000;
+
 const useHomeFrameFocus = (enabled: boolean) => {
   const request = useForkHomeStore((state) => state.focusRequest);
   React.useEffect(() => {
@@ -37,12 +41,23 @@ const useHomeFrameFocus = (enabled: boolean) => {
       frame.focus();
       return true;
     };
-    const observer = new MutationObserver(() => {
-      if (focusFrame()) observer.disconnect();
-    });
-    if (!focusFrame()) observer.observe(document.body, { childList: true, subtree: true });
+    const waits: (() => void)[] = [];
+    const stopWaiting = () => {
+      for (const stop of waits.splice(0)) stop();
+    };
+    if (!focusFrame() && isHomeOpen()) {
+      const observer = new MutationObserver(() => {
+        if (focusFrame()) stopWaiting();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      const cancelTimeout = afterDelay(HOME_FRAME_WAIT_MS, stopWaiting);
+      const unsubscribe = useUIStore.subscribe(() => {
+        if (!isHomeOpen()) stopWaiting();
+      });
+      waits.push(() => observer.disconnect(), cancelTimeout, unsubscribe);
+    }
     return () => {
-      observer.disconnect();
+      stopWaiting();
       focused?.removeEventListener('load', refocusAfterLoad);
     };
   }, [enabled, request]);
@@ -51,7 +66,8 @@ const useHomeFrameFocus = (enabled: boolean) => {
 const launchedFor = new Set<string>();
 
 export const useForkHome = (available: boolean, keysOwnedElsewhere: () => boolean, restoreClosesHome: boolean) => {
-  useHomeFrameFocus(available);
+  const hasHomePage = useGuestsStore((state) => Boolean(state.guests.find((guest) => guest.id === INBOX_GUEST_ID)?.pageEntry));
+  useHomeFrameFocus(available && hasHomePage);
   useRelayDocumentsPerConnection();
 
   React.useEffect(() => {

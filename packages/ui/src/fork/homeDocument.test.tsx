@@ -38,6 +38,7 @@ const answer = (input: string | URL | Request): Response => {
     reads.push(path);
     return new Response(scriptBody, { headers: { 'content-type': 'text/javascript' } });
   }
+  if (path === '/api/session-warming') return Response.json({ revision: 0, enabled: false, minutes: 0, sessions: [] });
   if (path.endsWith('/event') || path.endsWith('/events')) return new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } });
   return Response.json({ data: [] });
 };
