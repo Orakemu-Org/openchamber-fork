@@ -3,7 +3,7 @@ import type { JsonValue, SseWriter } from './contracts.js';
 import type { UpdateSettingsFromDisk } from '../settings/settings-write-queue.js';
 import type { createPushRuntime } from './push-runtime.js';
 import type { createSessionRuntime } from '../opencode/session-runtime.js';
-import type { IncomingHttpHeaders } from 'node:http';
+import type { IncomingHttpHeaders } from 'node:http'; import { registerWhileDesktopVisibleRouteFork } from './apns-while-visible.fork.js';
 
 interface NotificationRequest {
   body?: JsonValue;
@@ -102,7 +102,7 @@ export const registerNotificationRoutes = (app: {
     isSessionStatusComplete,
     setPushInitialized,
     isLocalOnlyPushRequest,
-  } = dependencies;
+  } = dependencies; registerWhileDesktopVisibleRouteFork(app);
 
   const ensureSessionWatcher = async () => {
     if (!ensureGlobalWatcherStarted) {

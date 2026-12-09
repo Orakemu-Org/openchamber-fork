@@ -15,11 +15,15 @@ type ApnsSplitRuntime = Omit<ApnsRuntime, 'addOrUpdateApnsToken'> & {
   ) => Promise<void>;
 };
 
+export interface ForkOnlyFlag {
+  forkOnlyFork?: boolean;
+}
+
 const CONFIG_PATH_ENV = 'OPENCHAMBER_INBOX_APNS_CONFIG';
 const FORK_TOKENS_FILE = 'apns-tokens.fork.json';
 const LOG_PREFIX = '[APNs fork]';
 
-const configPath = () => {
+export const inboxApnsConfigPathFork = () => {
   const fromEnv = process.env[CONFIG_PATH_ENV]?.trim();
   return fromEnv || nodePath.join(os.homedir(), '.config', 'openchamber-inbox', 'apns.json');
 };
@@ -29,6 +33,30 @@ const expandHome = (value: string) => (value === '~' || value.startsWith('~/') ?
 const textField = (source: { [key: string]: JsonValue | undefined }, key: string) => {
   const value = source[key];
   return isString(value) && value.trim().length > 0 ? value.trim() : null;
+};
+
+export const readInboxApnsConfigFork = async (fsPromises: Pick<ApnsDependencies['fsPromises'], 'readFile'>): Promise<DirectConfig | string> => {
+  const file = inboxApnsConfigPathFork();
+  let parsed: JsonValue;
+  try {
+    parsed = JSON.parse(await fsPromises.readFile(file, 'utf8'));
+  } catch (error) {
+    return error instanceof SyntaxError ? `${file} is not valid JSON` : `cannot read ${file}`;
+  }
+  if (!isJsonObject(parsed)) return `${file} is not a JSON object`;
+  const fields = { keyId: textField(parsed, 'keyId'), teamId: textField(parsed, 'teamId'), bundleId: textField(parsed, 'bundleId'), p8Path: textField(parsed, 'p8Path') };
+  const { keyId, teamId, bundleId, p8Path } = fields;
+  if (!keyId || !teamId || !bundleId || !p8Path) {
+    return `${file} lacks ${Object.entries(fields).filter(([, value]) => !value).map(([key]) => key).join(', ')}`;
+  }
+  let p8: string;
+  try {
+    p8 = (await fsPromises.readFile(expandHome(p8Path), 'utf8')).trim();
+  } catch {
+    return `cannot read the key file named by p8Path in ${file}`;
+  }
+  if (!p8.includes('PRIVATE KEY')) return `the key file named by p8Path in ${file} is not a .p8 key`;
+  return { keyId, teamId, bundleId, p8, environment: null };
 };
 
 export const createApnsSplitFork = (createRuntime: typeof createApnsRuntime, deps: ApnsDependencies): ApnsSplitRuntime => {
@@ -41,32 +69,8 @@ export const createApnsSplitFork = (createRuntime: typeof createApnsRuntime, dep
     if (problem) console.warn(`${LOG_PREFIX} fork app pushes are off: ${problem}`);
   };
 
-  const readConfigProblem = async (): Promise<DirectConfig | string> => {
-    const file = configPath();
-    let parsed: JsonValue;
-    try {
-      parsed = JSON.parse(await fsPromises.readFile(file, 'utf8'));
-    } catch (error) {
-      return error instanceof SyntaxError ? `${file} is not valid JSON` : `cannot read ${file}`;
-    }
-    if (!isJsonObject(parsed)) return `${file} is not a JSON object`;
-    const fields = { keyId: textField(parsed, 'keyId'), teamId: textField(parsed, 'teamId'), bundleId: textField(parsed, 'bundleId'), p8Path: textField(parsed, 'p8Path') };
-    const { keyId, teamId, bundleId, p8Path } = fields;
-    if (!keyId || !teamId || !bundleId || !p8Path) {
-      return `${file} lacks ${Object.entries(fields).filter(([, value]) => !value).map(([key]) => key).join(', ')}`;
-    }
-    let p8: string;
-    try {
-      p8 = (await fsPromises.readFile(expandHome(p8Path), 'utf8')).trim();
-    } catch {
-      return `cannot read the key file named by p8Path in ${file}`;
-    }
-    if (!p8.includes('PRIVATE KEY')) return `the key file named by p8Path in ${file} is not a .p8 key`;
-    return { keyId, teamId, bundleId, p8, environment: null };
-  };
-
   const readConfig = async () => {
-    const result = await readConfigProblem();
+    const result = await readInboxApnsConfigFork(fsPromises);
     report(isString(result) ? result : null);
     return isString(result) ? null : result;
   };
@@ -105,18 +109,18 @@ export const createApnsSplitFork = (createRuntime: typeof createApnsRuntime, dep
     await Promise.all([upstream.removeApnsDevicesOfSessions(sessionKeys, keep), fork.removeApnsDevicesOfSessions(sessionKeys, keep)]);
   };
 
-  const sendApnsToAllUiSessions = async (payload: ApnsPayload = {}, options = {}) => {
+  const sendApnsToAllUiSessions = async (payload: ApnsPayload = {}, options: ForkOnlyFlag = {}) => {
     const forkOn = (await readConfig()) !== null;
     await Promise.all([
-      upstream.sendApnsToAllUiSessions(payload, options),
+      options.forkOnlyFork ? undefined : upstream.sendApnsToAllUiSessions(payload, options),
       forkOn ? fork.sendApnsToAllUiSessions(payload, options) : undefined,
     ]);
   };
 
-  const clearApnsNotifications = async (request: ApnsClearRequest = {}) => {
+  const clearApnsNotifications = async (request: ApnsClearRequest & ForkOnlyFlag = {}) => {
     const forkOn = (await readConfig()) !== null;
     await Promise.all([
-      upstream.clearApnsNotifications(request),
+      request.forkOnlyFork ? undefined : upstream.clearApnsNotifications(request),
       forkOn ? fork.clearApnsNotifications(request) : undefined,
     ]);
   };

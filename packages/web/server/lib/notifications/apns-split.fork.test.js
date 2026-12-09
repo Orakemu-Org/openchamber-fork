@@ -67,6 +67,7 @@ const makeFakeApple = (answers = {}) => {
 let dir;
 let fetchMock;
 let savedHome;
+let savedConfigPath;
 
 const configFile = () => path.join(dir, 'apns.json');
 const writeConfig = (config) => fs.writeFileSync(configFile(), JSON.stringify(config));
@@ -98,6 +99,7 @@ const makeSplit = (http2) => createApnsSplitFork(createApnsRuntime, {
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apns-split-'));
   savedHome = process.env.HOME;
+  savedConfigPath = process.env.OPENCHAMBER_INBOX_APNS_CONFIG;
   process.env.HOME = dir;
   process.env.OPENCHAMBER_INBOX_APNS_CONFIG = configFile();
   process.env.OPENCHAMBER_PUSH_RELAY_URL = `${RELAY}/send`;
@@ -112,7 +114,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   process.env.HOME = savedHome;
-  for (const name of ['OPENCHAMBER_INBOX_APNS_CONFIG', 'OPENCHAMBER_PUSH_RELAY_URL', 'OPENCHAMBER_PUSH_RELAY_DISABLED',
+  process.env.OPENCHAMBER_INBOX_APNS_CONFIG = savedConfigPath;
+  for (const name of ['OPENCHAMBER_PUSH_RELAY_URL', 'OPENCHAMBER_PUSH_RELAY_DISABLED',
     'OPENCHAMBER_APNS_ENVIRONMENT', 'OPENCHAMBER_APNS_BUNDLE_ID', 'OPENCHAMBER_APNS_KEY_ID']) delete process.env[name];
   fs.rmSync(dir, { recursive: true, force: true });
 });

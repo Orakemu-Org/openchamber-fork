@@ -10,7 +10,7 @@ import { buildQuestionDeepLinkUrl, buildSessionDeepLinkUrl, createTargetMetadata
 import type { JsonValue, NotificationPayload, StoredSessionMetadata } from './contracts.js';
 import { createPushTags, isPluginTag, keepNewest, OPEN_PUSH_TAGS_LIMIT, type PushClaim, type PushTagsStore } from './push-tags.js';
 import { createPluginPush } from './plugin-push.js';
-import { createPushFanout, type NotificationKind, type PushOptions, type TriggerPushPayload } from './push-fanout.js';
+import { createPushFanout, type NotificationKind, type PushOptions, type TriggerPushPayload } from './push-fanout.js'; import { focusGateFork } from './apns-while-visible.fork.js';
 import type { createNotificationTemplateRuntime, NotificationTemplateEvent, NotificationTemplateInfo } from './template-runtime.js';
 import type { createNotificationEmitterRuntime } from './emitter-runtime.js';
 import type { createApnsRuntime } from './apns-runtime.js';
@@ -301,7 +301,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
   let getIsWindowFocused = deps.getIsWindowFocused ?? null;
 
   const setGetIsWindowFocused = (cb: WindowFocusResolver | null | undefined) => {
-    getIsWindowFocused = cb ?? null;
+    getIsWindowFocused = cb ? focusGateFork(cb, () => isAnyInteractiveClientVisible?.() === true) : null;
   };
 
   const PUSH_READY_COOLDOWN_MS = 5000;
