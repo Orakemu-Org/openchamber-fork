@@ -127,7 +127,7 @@ describe('a thread with messages the owner has not seen', () => {
         remember({ seen: { messageId: 'p2', created: 200 }, reached: { messageId: 'a2', created: 201, index: 0, depth: 900 } });
         await open();
         expect(anchors[0]).toEqual({ messageId: 'a2', offsetTop: LINK_GAP + READ_OVERLAP_PX - 900 });
-        expect(dividerRules()[0]).toContain('step\\:a2"] .chat-message-column::after');
+        expect(dividerRules()[0]).toContain('step\\:a2"] :not([aria-hidden="true"]) > .chat-message-column::after');
     });
 
     test('keeps the reader where they are while the agent writes more below', async () => {
@@ -272,6 +272,62 @@ describe('a thread opened for the first time on this device', () => {
         known({ created: 1, updated: 302, idle: 302, viewed: 202 });
         await open();
         expect(anchors[0]?.messageId).toBe('p3');
+        expect(dividerRules()).toHaveLength(1);
+    });
+});
+
+describe('the divider', () => {
+    // The rows as the native engine builds them: a row nested under a tool group (depth > 0) carries an
+    // aria-hidden overlay with a column of its own for the indent lines, beside the message's column.
+    const buildRows = () => {
+        node.replaceChildren();
+        for (const row of rows) {
+            const element = document.createElement('div');
+            element.setAttribute('data-list-row', row.key);
+            if (row.key === 'step:a1') {
+                const overlay = document.createElement('div');
+                overlay.setAttribute('aria-hidden', 'true');
+                overlay.className = 'pointer-events-none absolute inset-0';
+                const lines = document.createElement('div');
+                lines.className = 'chat-message-column h-full';
+                overlay.append(lines);
+                element.append(overlay);
+            }
+            const message = document.createElement('div');
+            const column = document.createElement('div');
+            column.className = 'chat-message-column relative';
+            column.setAttribute('data-own-column', row.key);
+            message.append(column);
+            element.append(message);
+            node.append(element);
+        }
+    };
+    const drawnOn = () => dividerRules().flatMap((rule) => [...document.querySelectorAll(rule.slice(0, rule.indexOf('::')))]
+        .map((element) => element.getAttribute('data-own-column') ?? 'indent lines'));
+
+    test('is drawn once, on the message column of a row nested under a tool group', async () => {
+        remember({ seen: { messageId: 'a1', created: 101 } });
+        buildRows();
+        await open();
+        expect(drawnOn()).toEqual(['step:a1']);
+    });
+
+    test('stays one after another render, a switch away and back, and a reopen from the Inbox', async () => {
+        remember({ seen: { messageId: 'a1', created: 101 } });
+        buildRows();
+        await open();
+        await act(async () => root.render(<Column />));
+        await frame();
+        expect(drawnOn()).toEqual(['step:a1']);
+        await act(async () => root.unmount());
+        expect(dividerRules()).toEqual([]);
+        root = createRoot(document.body.appendChild(document.createElement('div')));
+        await open();
+        expect(drawnOn()).toEqual(['step:a1']);
+        act(() => requestGuestSessionFocus(SESSION));
+        await frame();
+        expect(drawnOn()).toEqual(['step:a1']);
+        expect(document.head.querySelectorAll('style').length).toBeGreaterThan(0);
         expect(dividerRules()).toHaveLength(1);
     });
 });

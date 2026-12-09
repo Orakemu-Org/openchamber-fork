@@ -255,20 +255,20 @@ export const readScreen = (node: HTMLElement, timeline: ReadTimeline): ReadRecor
     return { seen: seen && { messageId: seen.messageId, created: seen.created }, reached };
 };
 
-const dividerStyles = new WeakMap<HTMLElement, HTMLStyleElement>();
+const dividerStyles = new WeakMap<HTMLElement, { readonly style: HTMLStyleElement; readonly rowKey: string }>();
 let nextScope = 0;
 
 const dividerRule = (scope: string, divider: Divider): string => {
     const line = 'linear-gradient(var(--border), var(--border))';
     const margin = divider.at === 'before' ? '4px 0 16px' : '16px 0 4px';
-    return `[data-fork-read-scope="${scope}"] [data-list-row="${CSS.escape(divider.rowKey)}"] .chat-message-column::${divider.at}{`
+    return `[data-fork-read-scope="${scope}"] [data-list-row="${CSS.escape(divider.rowKey)}"] :not([aria-hidden="true"]) > .chat-message-column::${divider.at}{`
         + `content:${JSON.stringify(DIVIDER_LABEL)};display:block;margin:${margin};`
         + 'font-size:0.75rem;line-height:1rem;text-align:center;color:var(--muted-foreground);'
         + `background:${line} left center/calc(50% - 7.5em) 1px no-repeat,${line} right center/calc(50% - 7.5em) 1px no-repeat;}`;
 };
 
 const showUnseenDivider = (node: HTMLElement, divider: Divider | null): void => {
-    const style = dividerStyles.get(node);
+    const style = dividerStyles.get(node)?.style;
     if (!divider) {
         style?.remove();
         dividerStyles.delete(node);
@@ -278,8 +278,14 @@ const showUnseenDivider = (node: HTMLElement, divider: Divider | null): void => 
     const scope = node.dataset.forkReadScope ?? String(nextScope);
     node.dataset.forkReadScope = scope;
     const element = style ?? document.head.appendChild(document.createElement('style'));
-    dividerStyles.set(node, element);
+    dividerStyles.set(node, { style: element, rowKey: divider.rowKey });
     element.textContent = dividerRule(scope, divider);
+};
+
+const dropDividerReadPast = (node: HTMLElement): void => {
+    const shown = dividerStyles.get(node);
+    const row = shown ? node.querySelector(`[data-list-row="${CSS.escape(shown.rowKey)}"]`) : null;
+    if (row && row.getBoundingClientRect().bottom <= node.getBoundingClientRect().top) showUnseenDivider(node, null);
 };
 
 const viewedAtOpen = new Map<string, { readonly viewed: number | undefined; readonly at: number }>();
@@ -341,7 +347,9 @@ export const useReadPositionFork = (scrollNode: HTMLElement | null, sessionId: s
         const recordScreen = () => {
             const timeline = readTimeline(listRef.current);
             const ownRows = timeline !== null && [...timeline.sessionIds].every((id) => id === sessionId);
-            if (timeline && ownRows && isChatInFront(scrollNode)) recordRead(sessionId, readScreen(scrollNode, timeline));
+            if (!timeline || !ownRows || !isChatInFront(scrollNode)) return;
+            recordRead(sessionId, readScreen(scrollNode, timeline));
+            dropDividerReadPast(scrollNode);
         };
         const look = () => {
             cancelLook = null;
