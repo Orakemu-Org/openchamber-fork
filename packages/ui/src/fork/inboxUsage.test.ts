@@ -57,7 +57,7 @@ describe('usage for the Inbox', () => {
     });
     expect(reply.providers).toEqual([
       { id: 'claude', name: 'Claude', plan: null, error: 'Not connected', rows: [] },
-      { id: 'codex', name: 'Codex', plan: 'Max', error: 'Token for … expired', rows: [] },
+      { id: 'codex', name: 'Codex', plan: 'Max', error: 'Token for … expired', rows: [], login: 'opencode' },
     ]);
   });
 
@@ -72,5 +72,25 @@ describe('usage for the Inbox', () => {
       results: [result({ configured: false, ok: false, usage: null })],
     });
     expect(reply.providers).toEqual([]);
+  });
+
+  test('says Codex numbers are OpenCode\'s own login, and passes the unavailable state with its plain reason', () => {
+    const codex = (over: Partial<ProviderResult>) => usageForInbox({
+      providers,
+      dropdownProviderIds: ['codex'],
+      savedDropdownProviderIds: null,
+      selectedModels: {},
+      lastUpdated: 1,
+      refreshErrors: {},
+      results: [result({ providerId: 'codex', providerName: 'Codex', planLabel: null, ...over })],
+    }).providers[0];
+    expect(codex({ usage: { windows: { '5h': window() } } })).toMatchObject({ login: 'opencode', rows: [{ key: 'window-5h' }] });
+    expect(codex({ usage: { windows: { '5h': window() } } })?.unavailable).toBeUndefined();
+    const refused = "Usage unavailable for OpenCode's ChatGPT login: the usage endpoint refused this login. The Codex app is signed in to another account, so its numbers are not shown.";
+    expect(codex({ ok: false, usage: null, error: refused })).toEqual({
+      id: 'codex', name: 'Codex', plan: null, rows: [], login: 'opencode', error: refused.slice(0, 160),
+      unavailable: { reason: 'the usage endpoint refused this login. The Codex app is signed in to another account, so its numbers are not shown.'.slice(0, 160) },
+    });
+    expect(codex({ ok: false, usage: null, error: 'Request timed out' })?.unavailable).toBeUndefined();
   });
 });

@@ -31,6 +31,9 @@ New files only (no upstream conflicts possible):
   sub-agents still run (on by default, stored in
   `~/.config/openchamber-inbox/settings.json`), and its route; the row is
   `packages/ui/src/fork/ForkSubagentReadySetting.tsx`.
+- `packages/web/server/lib/quota/providers/codex-account.fork.ts`, its test and
+  `FORK.md`: Codex usage only for the ChatGPT login OpenCode spends; the Codex
+  CLI login is used only when it is provably the same account.
 - `fork/`: this file, `update.sh` and `install.sh`; for the iPhone app
   `ios-device.sh` (puts the owner's identity on the iOS project and takes it
   off), `ios-icon.swift` (the amber icon it draws), `ios-install.sh` (build,
@@ -76,6 +79,7 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/components/chat/usePermissionResponse.ts` | 2 lines, none added: `ownerAnsweredFork(…, 'permission')` after `respondToPermission`, and its import |
 | `packages/ui/src/sync/session-actions.ts` | 3 lines, none added: `ownerAnsweredFork(…, "question")` after `noteLocalFormReplied` in `replyToForm` and `sendRecoveredFormAnswer`, and its import on the `session-selection` import line |
 | `packages/ui/src/components/chat/column/ChatViewport.tsx` | 1 line, none added: the floating composer's tail reserve adds `var(--fork-open-next-reserve, 0px)`, the open-next notice's height while it shows |
+| `packages/web/server/lib/quota/providers/codex.ts` | 6 lines, none added: the `codex-account.fork.js` import on the `codex-credential.js` import line; the Codex CLI fallback takes OpenCode's credential and is skipped unless it is the same account (3 lines); OpenCode's own reading names its login; the failure after a refusal is the fork's unavailable text (`packages/web/server/lib/quota/providers/FORK.md`) |
 | `packages/ui/src/hooks/useComposerAbortEscape.ts` | stops on one press of the `abort_run` key from anywhere in the window, instead of a double Escape in the composer |
 | `packages/ui/src/hooks/useKeyboardShortcuts.ts` | 4 lines: the registry's `abort_run` handler goes, so one press stops once |
 | `packages/ui/src/components/chat/composer/ui/ComposerActionButtons.tsx` | 1 line: the Stop tooltip names the key once |
@@ -122,6 +126,9 @@ Upstream files edited (these are where a rebase can conflict):
   `applyDesktopHostOptions` and fails when the hand-over moves or loses the wrap.
 
 Upstream tests that fail on purpose and are not run by `update.sh`:
+eight cases of `packages/web/server/lib/quota/providers/codex.test.js`, which
+pin the Codex CLI fallback without an account check and its old message
+(the fork's `codex-account.fork.test.js` covers the rule instead),
 `packages/electron/scripts/canary-build-config.test.mjs` (expects the official
 `appId`), `packages/electron/auto-update.test.mjs` (waits for a background
 download that the fork never starts), and two cases of
@@ -151,6 +158,7 @@ conflict, so the smoke test below checks each of them:
 | `ForkOpenNextNotice.tsx` | `ComposerSlot` marking the main column's slot `data-composer-slot="floating"` around a `[data-chat-input="true"]` composer; `registerFloatingPanelClearanceReader` and `--chat-floating-panel-clearance` placing it above a floating panel; `ChatViewport`'s tail reserve formula (the hook above); `chat-input-column` and `oc-glass-popover` for width and surface; `prefersReducedMotion`, `everyDelay` |
 | `openNext.ts` | the app's `toast` (sonner) with `action`, `onDismiss` and the `oc-toast-timed` ring, `openGuestSession`, `useComposerFocus` and `focusChatInput` for the message box after a switch, `onNextFrame`, `useSessionUIStore.currentSessionId` and `newSessionDraft.open`, `useUIStore` `openGuestPageId`, `isSettingsDialogOpen` and `isCommandPaletteOpen` |
 | `sessionTabs.ts` | `useSessionTabsStore` (`scope`, `tabIds`, `sets`, `persist.hasHydrated`/`onFinishHydration`), `GLOBAL_SESSION_TAB_SCOPE`, `sessionTabScopeFor`, `useUIStore` `sessionTabsEnabled` and `sessionTabsPerWorkspace`, `isVSCodeRuntime`; `SessionTabsStrip` entering a folder's scope when tabs are per folder |
+| `codex-account.fork.ts` | `codex.ts`'s `fetchQuota` reaching `usageFromCodexCli` only after a `401 rejected_by_access_enforcement`, `readCodexCliLogin` returning the CLI's access token and account id, the stored credential's `access`/`token` and `accountId`, and ChatGPT access tokens carrying `https://api.openai.com/auth` (`chatgpt_account_id`, `chatgpt_user_id`) and `https://api.openai.com/profile` (`email`) claims; `inboxUsage.ts` matching its "Usage unavailable for OpenCode's ChatGPT login: " prefix |
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
 | `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
 | `forkFocus.ts` | `focusChatInput` (the chat's message box), `useUIStore.setSidebarOpen` |
@@ -362,6 +370,11 @@ Smoke test after each update (the original spike criteria):
       in the background, and the phone); the sub-agents' results, even minutes
       apart, bring no new alert and leave it, and the notice after the last one
       replaces it. Unticked, the only banner comes after the last sub-agent.
+- [ ] With OpenCode and the Codex app signed in to different ChatGPT accounts,
+      Settings › Usage › Codex shows the numbers of OpenCode's login with its
+      email on the account line, or "Usage unavailable for OpenCode's ChatGPT
+      login" with the reason; never the Codex app's account. The Inbox's
+      Limits shows the same.
 - [ ] On the phone's Inbox home, the bar shows New list (list icon with a
       plus) before New thread once the Inbox says it handles it; a tap creates
       a list.
