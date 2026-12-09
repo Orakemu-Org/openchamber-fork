@@ -36,6 +36,35 @@ const BackToThread: React.FC<{ title: string }> = ({ title }) => {
   );
 };
 
+type BarEvent = 'new-list' | 'new-thread' | 'open-settings';
+
+const BAR_BUTTON_CLASS = `${MOBILE_HEADER_BUTTON_CLASS} after:absolute after:-inset-0.5 after:content-['']`;
+
+const ListAddIcon: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 6h12M4 12h12M4 18h7M17.5 14.5v7M14 18h7" />
+  </svg>
+);
+
+export const PhoneHomeBarButtons: React.FC<{ tell: (event: BarEvent) => void }> = ({ tell }) => {
+  const newList = usePhoneHomeStatusStore((state) => state.barEvents.includes('new-list'));
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      {newList ? (
+        <button type="button" className={BAR_BUTTON_CLASS} aria-label="New list" onClick={() => tell('new-list')} style={{ touchAction: 'manipulation' }}>
+          <ListAddIcon />
+        </button>
+      ) : null}
+      <button type="button" className={BAR_BUTTON_CLASS} aria-label="New thread" onClick={() => tell('new-thread')} style={{ touchAction: 'manipulation' }}>
+        <Icon name="add" className="size-5" />
+      </button>
+      <button type="button" className={BAR_BUTTON_CLASS} aria-label="Inbox settings" onClick={() => tell('open-settings')} style={{ touchAction: 'manipulation' }}>
+        <Icon name="settings-3" className="size-5" />
+      </button>
+    </div>
+  );
+};
+
 const headerSlotsAround = (node: HTMLElement | null): HeaderSlots | null => {
   const header = node?.closest('section[role="dialog"]')?.querySelector(':scope > header');
   const title = header?.querySelector(':scope > div.flex-1');
@@ -52,10 +81,10 @@ const InboxHomePane: React.FC<PaneProps> = (props) => {
 
   React.useLayoutEffect(() => {
     setSlots(headerSlotsAround(rootRef.current));
-    return () => usePhoneHomeStatusStore.setState({ status: null });
+    return () => usePhoneHomeStatusStore.setState({ status: null, barEvents: [] });
   }, []);
 
-  const tellFrame = (event: 'new-thread' | 'open-settings') => {
+  const tellFrame = (event: BarEvent) => {
     rootRef.current?.querySelector('iframe')?.contentWindow?.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, event }, '*');
   };
 
@@ -67,17 +96,7 @@ const InboxHomePane: React.FC<PaneProps> = (props) => {
         <p className={status.attention ? 'truncate typography-micro text-foreground' : 'truncate typography-micro text-muted-foreground'}>{status.text}</p>,
         slots.title,
       ) : null}
-      {slots && status ? createPortal(
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button type="button" className={MOBILE_HEADER_BUTTON_CLASS} aria-label="New thread" onClick={() => tellFrame('new-thread')} style={{ touchAction: 'manipulation' }}>
-            <Icon name="add" className="size-5" />
-          </button>
-          <button type="button" className={MOBILE_HEADER_BUTTON_CLASS} aria-label="Inbox settings" onClick={() => tellFrame('open-settings')} style={{ touchAction: 'manipulation' }}>
-            <Icon name="settings-3" className="size-5" />
-          </button>
-        </div>,
-        slots.end,
-      ) : null}
+      {slots && status ? createPortal(<PhoneHomeBarButtons tell={tellFrame} />, slots.end) : null}
     </div>
   );
 };

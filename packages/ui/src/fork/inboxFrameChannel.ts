@@ -18,13 +18,13 @@ import { usePhoneHomeStatusStore } from './phoneHomeStatus';
 
 export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
 
-const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status'] as const;
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events'] as const;
 
 type InboxFrameAction = (typeof INBOX_FRAME_ACTIONS)[number];
 
 const KEY_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['return-focus', 'switch-view', 'new-thread']);
 
-const PHONE_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['page-status']);
+const PHONE_ONLY_ACTIONS: ReadonlySet<InboxFrameAction> = new Set(['page-status', 'page-events']);
 
 type InboxFrameDevice = 'desktop' | 'phone';
 
@@ -55,6 +55,7 @@ export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...envelope, action: z.literal('rename-task'), payload: z.strictObject({ directory: z.string().min(1).max(4096), title: renameTitle }) }),
   z.strictObject({ ...envelope, action: z.literal('home-settings'), payload: z.strictObject({ set: homeSettingsPatchSchema.optional() }) }),
   z.strictObject({ ...envelope, action: z.literal('page-status'), payload: z.strictObject({ text: z.string().trim().min(1).max(60), attention: z.boolean() }) }),
+  z.strictObject({ ...envelope, action: z.literal('page-events'), payload: z.strictObject({ events: z.array(z.string().min(1).max(40)).max(10) }) }),
   z.strictObject({
     ...envelope,
     action: z.literal('open-draft'),
@@ -163,6 +164,9 @@ const answer = async (request: InboxFrameRequest, device: InboxFrameDevice): Pro
       return { done: true };
     case 'page-status':
       usePhoneHomeStatusStore.setState({ status: { text: request.payload.text, attention: request.payload.attention } });
+      return { done: true };
+    case 'page-events':
+      usePhoneHomeStatusStore.setState({ barEvents: request.payload.events });
       return { done: true };
     case 'switch-view':
       toggleSidebarView();

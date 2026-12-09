@@ -91,6 +91,11 @@ rebase onto a new release touches as few upstream lines as possible.
   section shows in the desktop app and in a browser on the Mac, never on a
   phone, another computer or over the relay; VS Code never asks. What the
   setting does on the server: `packages/web/server/lib/notifications/FORK.md`.
+- `page-events` (Inbox 5.9 and later, phone only): the page names the bar
+  events it handles beyond `new-thread` and `open-settings`, `{ events: string[] }`
+  (at most 10 names of 1 to 40 characters) → `{ done: true }`. The names are
+  kept with the page status in `phoneHomeStatus.ts` and cleared with it when
+  the page closes.
 
 Upstream hooks:
 
@@ -152,6 +157,10 @@ Upstream hooks:
     it forwards to the frame as the `new-thread` and `open-settings` events.
   - `phoneHomeStatus.ts`: the status the Inbox page reports (`page-status`),
     cleared when the page closes.
+  - New list in the bar (`PhoneHomeBarButtons` in `ForkPhoneGuestPane.tsx`):
+    the Inbox's list icon with a plus, named "New list", before New thread. It
+    shows once the page listed `new-list` in `page-events`, and a tap pushes
+    the `new-list` event to the page frame.
   - `appLinks.ts`: the iPhone app's own link scheme, `openchamber-inbox`, which
     `parseDeepLink` reads like `openchamber://`. `fork/ios-device.sh` reads the
     scheme from this file.
@@ -286,6 +295,12 @@ iPhone app are in `fork/README.md` at the repository root.
   reported its status in this opening, so an Inbox that does not draw its
   header into the bar (the official app's, or an older version) keeps its own
   buttons and never gets dead ones.
+- New list shows in the phone's Inbox bar only while the page of this opening
+  listed `new-list` in `page-events`, so an Inbox that cannot create a list from
+  the bar never gets a button that does nothing. The bar's buttons draw 40 px
+  as every phone header button and take taps over 44 px (an `::after` 2 px
+  around each); with three of them the bar fits 375 px, the status text
+  truncating.
 - `open-draft` closes full-screen pages after the draft opens, so a blank
   thread started from home shows at once on the phone; the desktop's
   `MainLayout` already did the same on a new draft.
@@ -312,6 +327,22 @@ registry, and adding to them would edit some twenty upstream files. The
 explanation stays visible under the box, since the label alone does not say
 that pushes already reach the phone while the window is in the background, or
 that the official app is not affected.
+
+### Why New list waits for `page-events` and does not come with `page-status`
+
+`page-status` already passes a strict schema in forks that predate New list, so
+a new field there would make those forks refuse the status and drop the whole
+bar. A separate phone action listed in `hello` lets the Inbox ask only a fork
+that offers it, and lets the fork show the button only to an Inbox that said it
+handles the event; neither side needs the other's version.
+
+### Why New list draws its icon in the fork
+
+The Inbox's icon is its own stroke drawing (three lines and a plus), and
+Remixicon's nearest glyph is a different one; taking that would add a name to
+the generated upstream sprite. The fork draws the Inbox's paths in an inline
+`svg` at the stroke width of the bar's Remixicon glyphs, so the bar shows the
+icon the owner knows from the Inbox's own header.
 
 ### Why the phone's way back from home is a bar under the frame and not a floating button
 
