@@ -33,30 +33,42 @@ const readSettingsFile = (): { [key: string]: JsonValue | undefined } => {
 
 export const notifiesWhileSubagentsRunFork = (): boolean => readSettingsFile()[SETTING_KEY] !== false;
 
-const pausedIdlesByTags = new WeakMap<PushTags['open'], Set<string>>();
+type PausedIdles = { passing: Set<string>; announced: Map<string, PushClaim> };
 
-const pausedIdlesOf = (open: PushTags['open']) => {
-  const sessions = pausedIdlesByTags.get(open) ?? new Set<string>();
-  pausedIdlesByTags.set(open, sessions);
-  return sessions;
+const pausedIdlesByTags = new WeakMap<PushTags['open'], PausedIdles>();
+
+const pausedIdlesOf = (open: PushTags['open']): PausedIdles => {
+  const known = pausedIdlesByTags.get(open);
+  if (known) return known;
+  const created: PausedIdles = { passing: new Set(), announced: new Map() };
+  pausedIdlesByTags.set(open, created);
+  return created;
 };
 
 export const holdsForSubagentsFork = (pushTags: PushTags, sessionId: string, paused: boolean): boolean => {
   const pausedIdles = pausedIdlesOf(pushTags.open);
-  pausedIdles.delete(sessionId);
-  if (!paused) return false;
+  pausedIdles.passing.delete(sessionId);
+  if (!paused) {
+    pausedIdles.announced.delete(sessionId);
+    return false;
+  }
   if (!notifiesWhileSubagentsRunFork()) return true;
-  pausedIdles.add(sessionId);
   const shown = pushTags.open.get(`ready-${sessionId}`);
   if (shown && !shown.skipTurnStart) {
     shown.skipTurnStart = true;
     pushTags.persist();
   }
+  if (shown !== undefined && pausedIdles.announced.get(sessionId) === shown) return true;
+  pausedIdles.announced.delete(sessionId);
+  pausedIdles.passing.add(sessionId);
   return false;
 };
 
 export const keepsThroughSubagentRunsFork = (pushTags: PushTags, claim: PushClaim) => {
-  if (pausedIdlesOf(pushTags.open).delete(claim.sessionId)) claim.skipTurnStart = true;
+  const pausedIdles = pausedIdlesOf(pushTags.open);
+  if (!pausedIdles.passing.delete(claim.sessionId)) return;
+  claim.skipTurnStart = true;
+  pausedIdles.announced.set(claim.sessionId, claim);
 };
 
 const settingBodySchema = z.object({ [SETTING_KEY]: z.boolean() });

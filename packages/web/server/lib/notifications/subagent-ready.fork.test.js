@@ -82,7 +82,11 @@ const makeServer = () => {
   };
   const idle = (ms) => at(ms, { type: 'session.idle', properties: { sessionID: 'ses_1' } });
   const turnStarts = (ms) => at(ms, { type: 'session.status', properties: { sessionID: 'ses_1', status: { type: 'busy' }, turnStartedAt: NOW + ms } });
-  return { desktop, webPushes, phone, idle, turnStarts };
+  const viewed = async (ms) => {
+    vi.setSystemTime(NOW + ms);
+    await runtime.clearSessionPushNotifications('ses_1', { viewed: true });
+  };
+  return { desktop, webPushes, phone, idle, turnStarts, viewed };
 };
 
 describe('a turn that ends while its sub-agents still run', () => {
@@ -119,12 +123,16 @@ describe('a turn that ends while its sub-agents still run', () => {
     await server.idle(0);
     const first = server.phone.get('ready-ses_1');
 
-    // A sub-agent's result runs the session again, and it goes idle twice within upstream's 5 s cooldown.
+    // Each sub-agent's result runs the session again, and it goes idle again while the others run,
+    // once within upstream's 5 s cooldown and twice well after it.
     await server.turnStarts(1_000);
     await server.idle(2_000);
-    await server.turnStarts(3_000);
-    await server.idle(4_000);
+    await server.turnStarts(10_000);
+    await server.idle(12_000);
+    await server.turnStarts(20_000);
+    await server.idle(25_000);
     expect(server.desktop).toHaveLength(1);
+    expect(server.webPushes).toHaveLength(1);
     expect(server.phone.get('ready-ses_1')).toBe(first);
 
     // The last sub-agent is done: its turn's notice takes the same tag.
@@ -139,6 +147,29 @@ describe('a turn that ends while its sub-agents still run', () => {
     // That notice follows upstream again: the next turn clears it.
     await server.turnStarts(40_000);
     expect(server.phone.size).toBe(0);
+  });
+
+  it('announces again once the owner has looked, or after a turn that ended with no sub-agents', async () => {
+    writeSettings({ notifyWhileSubagentsRun: true });
+    const server = makeServer();
+
+    await server.idle(0);
+    await server.viewed(5_000);
+    expect(server.phone.size).toBe(0);
+    await server.turnStarts(10_000);
+    await server.idle(20_000);
+    expect(server.desktop).toHaveLength(2);
+
+    children = 'done';
+    await server.turnStarts(30_000);
+    await server.idle(40_000);
+    expect(server.desktop).toHaveLength(3);
+    children = 'running';
+    await server.turnStarts(50_000);
+    await server.idle(60_000);
+    await server.turnStarts(70_000);
+    await server.idle(80_000);
+    expect(server.desktop).toHaveLength(4);
   });
 });
 

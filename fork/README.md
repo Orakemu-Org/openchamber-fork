@@ -283,9 +283,9 @@ Smoke test after each update (the original spike criteria):
 - [ ] Settings › Notifications shows "OpenChamber Inbox" with "Notify when a
       turn ends while its sub-agents still run", ticked. An agent that starts
       sub-agents and ends its turn with a message brings one banner (desktop
-      in the background, and the phone); the sub-agents' results leave it, and
-      the notice after the last one replaces it. Unticked, the only banner
-      comes after the last sub-agent.
+      in the background, and the phone); the sub-agents' results, even minutes
+      apart, bring no new alert and leave it, and the notice after the last one
+      replaces it. Unticked, the only banner comes after the last sub-agent.
 - [ ] On the phone's Inbox home, the bar shows New list (list icon with a
       plus) before New thread once the Inbox says it handles it; a tap creates
       a list.
