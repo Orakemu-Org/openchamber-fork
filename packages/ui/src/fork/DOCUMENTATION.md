@@ -38,6 +38,16 @@ rebase onto a new release touches as few upstream lines as possible.
   characters with e-mail-like text removed, and never `accountLabel`. It asks
   the quota store to refresh when the data is missing, older than 3 minutes or
   `refresh: true` is passed, at most every 15 s, waiting up to 8 s.
+  Contract for Codex (`id: 'codex'`): the entry always carries
+  `login: 'opencode'`, which says its numbers (or its unavailable state) are
+  for the ChatGPT login OpenCode itself spends; the server never returns the
+  Codex app's numbers for another account
+  (`packages/web/server/lib/quota/providers/FORK.md`). When that login's usage
+  cannot be read, `rows` is empty, `error` is the full sentence ("Usage
+  unavailable for OpenCode's ChatGPT login: …") as before, and
+  `unavailable: { reason }` carries the plain reason after the colon (at most
+  160 characters, e-mail-like text removed), so the Inbox can label it. Other
+  providers carry neither field.
   `open-usage` opens Settings on its Usage page.
 - `forkFocus.ts`: opening the sidebar, switching the view, and giving the
   keyboard back to the chat's message box.

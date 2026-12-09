@@ -15,7 +15,7 @@ import {
 } from '../utils/index.js';
 import { codexUnauthorizedMessage } from './codex-unauthorized.js';
 import { readCodexCliLogin, signInEmailOf } from './codex-cli.js';
-import { codexCredentialEntry } from './codex-credential.js';
+import { codexCredentialEntry } from './codex-credential.js'; import { codexCliIsOpenCodesAccountFork, codexUnavailableFork, ownLoginLabelFork } from './codex-account.fork.js';
 
 interface CodexFields {
   access?: unknown;
@@ -152,9 +152,9 @@ const unlessTimedOut = (error: Error) => {
   return null;
 };
 
-const usageFromCodexCli = async () => {
+const usageFromCodexCli = async (entry: ReturnType<typeof codexCredentialEntry>) => {
   const login = readCodexCliLogin();
-  if (!login) return null;
+  if (!login || !codexCliIsOpenCodesAccountFork(entry, login)) return null;
   const response = await requestUsage(login).catch(unlessTimedOut);
   if (!response?.ok) return null;
   const payload = asFields(await response.json());
@@ -171,15 +171,15 @@ export const fetchQuota = async () => {
 
   try {
     const response = await requestUsage({ accessToken, accountId });
-    if (response.ok) return usageResult(asFields(await response.json()));
+    if (response.ok) { const payload = asFields(await response.json()); return usageResult(payload, ownLoginLabelFork(payload, entry)); }
     if (response.status !== 401) return failure(`API error: ${response.status}`);
 
     const body = asFields(await response.json().catch(unlessTimedOut));
     if (asNonEmptyString(asFields(body?.error)?.type) !== 'rejected_by_access_enforcement') {
       return failure(codexUnauthorizedMessage(entry));
     }
-    return await usageFromCodexCli()
-      ?? failure('OpenAI shows usage for Sign in with ChatGPT only at chatgpt.com/settings/usage. The legacy Codex sign-ins show it here.');
+    return await usageFromCodexCli(entry)
+      ?? failure(codexUnavailableFork(entry, readCodexCliLogin()));
   } catch (error) {
     if (isTimeout(error)) return failure('Request timed out');
     return failure(error instanceof Error ? error.message : 'Request failed');

@@ -14,7 +14,19 @@ type UsageRow = {
   valueLabel?: string;
 };
 
-type UsageProvider = { id: string; name: string; plan: string | null; error?: string; rows: UsageRow[] };
+type UsageProvider = {
+  id: string;
+  name: string;
+  plan: string | null;
+  error?: string;
+  rows: UsageRow[];
+  login?: 'opencode';
+  unavailable?: { reason: string };
+};
+
+const OPENCODE_LOGIN_PROVIDERS: ReadonlySet<string> = new Set(['codex']);
+
+const CODEX_UNAVAILABLE = "Usage unavailable for OpenCode's ChatGPT login: ";
 
 export type UsageReply = { fetchedAt: number | null; providers: UsageProvider[] };
 
@@ -78,6 +90,12 @@ export const usageForInbox = (source: UsageSource): UsageReply => {
       const error = refreshError ?? (result && !result.ok ? result.error : undefined);
       const provider: UsageProvider = { id: meta.id, name: meta.name, plan: result?.planLabel?.trim() || null, rows };
       if (error) provider.error = withoutIdentity(error);
+      if (OPENCODE_LOGIN_PROVIDERS.has(meta.id)) {
+        provider.login = 'opencode';
+        if (result && !result.ok && result.error?.startsWith(CODEX_UNAVAILABLE)) {
+          provider.unavailable = { reason: withoutIdentity(result.error.slice(CODEX_UNAVAILABLE.length)) };
+        }
+      }
       return [provider];
     });
   return { fetchedAt: source.lastUpdated, providers };
