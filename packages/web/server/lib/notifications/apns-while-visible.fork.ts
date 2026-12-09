@@ -102,14 +102,17 @@ export const WHILE_DESKTOP_VISIBLE_ROUTE_FORK = '/api/push/fork/while-desktop-vi
 const FORWARDING_HEADERS = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip'];
 const settingBodySchema = z.object({ [SETTING_KEY]: z.boolean() });
 
-export const isThisComputerFork = (req: ForkRouteRequest) => {
-  const raw = (req.socket?.remoteAddress ?? '').trim().toLowerCase();
-  const peer = raw.startsWith('::ffff:') && raw.includes('.') ? raw.slice(7) : raw;
-  return (peer === '::1' || peer.startsWith('127.'))
-    && !hasRelayProvenance(req)
-    && req.headers['x-openchamber-relay-connection'] === undefined
-    && !FORWARDING_HEADERS.some((header) => req.headers[header] !== undefined);
-};
+export type RequestScopeFork = { classifyRequestScope?(req: ForkRouteRequest): string } | undefined;
+
+const LOOPBACK_PEERS = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+
+export const isThisComputerFork = (req: ForkRouteRequest, tunnelAuth: RequestScopeFork) => (
+  LOOPBACK_PEERS.includes(req.socket?.remoteAddress ?? '')
+  && !hasRelayProvenance(req)
+  && req.headers['x-openchamber-relay-connection'] === undefined
+  && !FORWARDING_HEADERS.some((header) => req.headers[header] !== undefined)
+  && (!tunnelAuth?.classifyRequestScope || tunnelAuth.classifyRequestScope(req) === 'local')
+);
 
 const currentState = async () => {
   const configured = !isString(await readInboxApnsConfigFork(fsPromises));
@@ -135,14 +138,14 @@ const writeSetting = async (value: boolean) => {
 export const registerWhileDesktopVisibleRouteFork = (app: {
   get: (route: string, handler: ForkRouteHandler) => void;
   post: (route: string, handler: ForkRouteHandler) => void;
-}) => {
+}, tunnelAuth: RequestScopeFork) => {
   app.get(WHILE_DESKTOP_VISIBLE_ROUTE_FORK, async (req, res) => {
-    if (!isThisComputerFork(req)) return res.status(403).json({ error: 'Only this computer can read this setting' });
+    if (!isThisComputerFork(req, tunnelAuth)) return res.status(403).json({ error: 'Only this computer can read this setting' });
     res.json(await currentState());
   });
 
   app.post(WHILE_DESKTOP_VISIBLE_ROUTE_FORK, async (req, res) => {
-    if (!isThisComputerFork(req)) return res.status(403).json({ error: 'Only this computer can change this setting' });
+    if (!isThisComputerFork(req, tunnelAuth)) return res.status(403).json({ error: 'Only this computer can change this setting' });
     const body = settingBodySchema.safeParse(req.body);
     if (!body.success) return res.status(400).json({ error: `${SETTING_KEY} must be true or false` });
     if (!(await currentState()).configured) return res.status(409).json({ error: 'Pushes to OC Inbox are not set up' });

@@ -66,3 +66,42 @@ test('the phone opens home at launch while the remembered thread is still being 
 test('the desktop waits for the restore, which would close home when it selects the thread', async () => {
   expect(await launch('desktop', true)).toBe(false);
 });
+
+const homeFrameAppearsAfter = async (runtimeKey: string, pageEntry: string | undefined, beforeFrame: () => void): Promise<boolean> => {
+  switchRuntimeEndpoint({ apiBaseUrl: `http://${runtimeKey}.test`, runtimeKey });
+  useGuestsStore.getState().resetForRuntimeSwitch(getRuntimeKey());
+  useGuestsStore.getState().replaceCatalog([{
+    id: 'inbox', name: 'Inbox', icon: 'inbox-2', entry: 'panel/index.html', pageEntry,
+    capabilities: { requested: [], granted: [] },
+  }], getRuntimeKey());
+  useUIStore.setState({ openGuestPageId: null });
+  useSessionUIStore.setState({ currentSessionId: 'ses_open' });
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(<Shell restoreClosesHome />));
+  await act(async () => beforeFrame());
+  const home = document.createElement('div');
+  home.setAttribute('data-fork-home', '');
+  const frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts');
+  home.append(frame);
+  await act(async () => {
+    document.body.append(home);
+    await Promise.resolve();
+  });
+  const focused = document.activeElement === frame;
+  await act(async () => root.unmount());
+  home.remove();
+  container.remove();
+  return focused;
+};
+
+test('home focuses its frame when the frame comes after home opened', async () => {
+  expect(await homeFrameAppearsAfter('focus-open', 'panel/index.html', () => undefined)).toBe(true);
+});
+
+test('home stops waiting for its frame once it closes, and never waits without a page', async () => {
+  expect(await homeFrameAppearsAfter('focus-closed', 'panel/index.html', () => useUIStore.setState({ openGuestPageId: null }))).toBe(false);
+  expect(await homeFrameAppearsAfter('focus-no-page', undefined, () => undefined)).toBe(false);
+});

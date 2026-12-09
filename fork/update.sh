@@ -134,6 +134,8 @@ echo "Checks took $(seconds_since "$t") s."
 say "Fork tests"
 t=$(date +%s)
 (cd packages/ui && bun test src/fork)
+(cd packages/web && find server -name '*.fork.test.*' -not -path '*/node_modules/*' -print0 \
+  | xargs -0 bunx vitest run server/lib/notifications/)
 echo "Tests took $(seconds_since "$t") s."
 
 say "Building the unsigned macOS app (Canary icons, no notarization)"

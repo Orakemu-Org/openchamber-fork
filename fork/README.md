@@ -65,6 +65,7 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/web/server/runtime.ts` | 2 lines, none added: `createApnsSplitFork` imported on the `registerNotificationRoutes` import line (134), and `apnsRuntime` created through `createApnsSplitFork(createApnsRuntime, {…})` (635) |
 | `packages/web/server/lib/notifications/apns-runtime.ts` | 3 lines, none added: the optional dependency `directConfigFork` (79); with it the APNs config comes from it alone (372) and the relay is off (520) |
 | `packages/web/server/lib/notifications/routes.ts` | 2 lines: `topic?: JsonValue` on `addOrUpdateApnsToken` (38), and `POST /api/push/apns-token` passes `body.topic` (228); 2 more, none added: the import of `registerWhileDesktopVisibleRouteFork` on the `node:http` import line (6) and its call on the `} = dependencies;` line (105) |
+| `packages/web/server/lib/server-frame/bootstrap-runtime.ts` | 1 line, none added: `registerNotificationRoutes` also gets `tunnelAuthController` (on the `uiAuthController,` line), and `routes.ts` declares it on the `getUiNotificationClients` line and passes it to both fork setting routes on the `} = dependencies;` line, which classify tunnel requests as upstream's `isLocalPeer` does |
 | `packages/web/server/lib/notifications/push-fanout.ts` | 2 lines, none added: the import on the `push-seal.js` import line (9), and the phone branch's condition `interactiveVisible` also asks `sendsWhileDesktopVisibleFork` (116) |
 | `packages/web/server/lib/notifications/push-tags.ts` | 2 lines, none added: the import on the `inputs.js` import line (3), and `settleWhileDesktopVisibleFork(…)` after `persist();` in `clear` (209) |
 | `packages/web/server/lib/notifications/runtime.ts` | 2 lines, none added: the import on the `push-fanout.js` import line (13), and `setGetIsWindowFocused` wraps the desktop's focus check with `focusGateFork` (304) |
@@ -136,7 +137,9 @@ fork/update.sh           # rebase, install, checks, fork tests, build
 `update.sh` refuses to run with uncommitted changes. On a new release it keeps
 the current fork as branch `inbox-backup-<old tag>`, rebases the fork commits
 onto the new tag, installs with the frozen lockfile and packages at least three
-days old, runs `bun run check:changed -- --base <new tag>` and the fork tests,
+days old, runs `bun run check:changed -- --base <new tag>` and the fork tests
+(`packages/ui/src/fork`, then in `packages/web` every `*.fork.test.*` with the
+whole notifications suite, whose upstream tests cover the fork's hooks there),
 builds the app and prints its path. It never installs, launches or pushes.
 
 On a rebase conflict it stops and says so. Resolve the files, then

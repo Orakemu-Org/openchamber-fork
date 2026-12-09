@@ -1,5 +1,10 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
+
+import { reportHostViewerState } from '@/lib/surfaceAttention';
+import { useSessionUIStore } from '@/sync/session-ui-store';
 
 import {
     chooseOpenTarget,
@@ -10,13 +15,17 @@ import {
     readTimeline,
     recordRead,
     UNSEEN_CONTEXT_PX,
+    useReadPositionFork,
 } from './readPosition';
 
 const dom = new Window({ url: 'http://host.test' });
 const originals = new Map<string, PropertyDescriptor | undefined>();
 
 beforeAll(() => {
-    for (const [name, value] of Object.entries({ window: dom, document: dom.document, localStorage: dom.localStorage, CSS: { escape: dom.CSS.escape.bind(dom.CSS) } })) {
+    for (const [name, value] of Object.entries({
+        window: dom, document: dom.document, localStorage: dom.localStorage, CSS: { escape: dom.CSS.escape.bind(dom.CSS) },
+        Event: dom.Event, IS_REACT_ACT_ENVIRONMENT: true,
+    })) {
         originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
         Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
     }
@@ -63,31 +72,31 @@ const timelineOf = (listRows: unknown[]) => {
 const timeline = timelineOf(rows);
 const mark = (messageId: string, created: number) => ({ messageId, created });
 
-describe('what counts as read', () => {
-    // A transcript 600px tall whose composer floats over its bottom 100px, so
-    // the owner reads down to 500px.
-    const screen = (messages: Array<{ id: string; top: number; bottom: number; continues?: boolean }>) => {
-        const column = document.createElement('div');
-        column.setAttribute('data-chat-column', 'main');
-        const node = document.createElement('div');
-        node.getBoundingClientRect = () => new dom.DOMRect(0, 0, 800, 600);
-        const form = document.createElement('form');
-        form.getBoundingClientRect = () => new dom.DOMRect(0, 500, 800, 100);
-        const input = document.createElement('div');
-        input.setAttribute('data-chat-input', 'true');
-        form.append(input);
-        for (const message of messages) {
-            const element = document.createElement('div');
-            element.dataset.messageId = message.id;
-            if (message.continues) element.setAttribute('data-message-continues', '');
-            element.getBoundingClientRect = () => new dom.DOMRect(0, message.top, 800, message.bottom - message.top);
-            node.append(element);
-        }
-        column.append(node, form);
-        document.body.append(column);
-        return node;
-    };
+// A transcript 600px tall whose composer floats over its bottom 100px, so
+// the owner reads down to 500px.
+const screen = (messages: Array<{ id: string; top: number; bottom: number; continues?: boolean }>) => {
+    const column = document.createElement('div');
+    column.setAttribute('data-chat-column', 'main');
+    const node = document.createElement('div');
+    node.getBoundingClientRect = () => new dom.DOMRect(0, 0, 800, 600);
+    const form = document.createElement('form');
+    form.getBoundingClientRect = () => new dom.DOMRect(0, 500, 800, 100);
+    const input = document.createElement('div');
+    input.setAttribute('data-chat-input', 'true');
+    form.append(input);
+    for (const message of messages) {
+        const element = document.createElement('div');
+        element.dataset.messageId = message.id;
+        if (message.continues) element.setAttribute('data-message-continues', '');
+        element.getBoundingClientRect = () => new dom.DOMRect(0, message.top, 800, message.bottom - message.top);
+        node.append(element);
+    }
+    column.append(node, form);
+    document.body.append(column);
+    return node;
+};
 
+describe('what counts as read', () => {
     test('a short message fully on screen is seen', () => {
         expect(readScreen(screen([{ id: 'a1', top: 100, bottom: 300 }]), timeline)).toEqual({ seen: mark('a1', 101) });
     });
@@ -196,5 +205,51 @@ describe('where a thread opens', () => {
     test('a prompt right after a prompt gets no divider: the row above can stick', () => {
         const prompts = timelineOf(thread({ prompt: 'p1', at: 100, answers: [] }, { prompt: 'p2', at: 200, answers: [{ id: 'a2', at: 201 }] }));
         expect(chooseOpenTarget(prompts, { seen: mark('p1', 100) }, 500)).toEqual({ messageId: 'p2', offset: UNSEEN_CONTEXT_PX, divider: null });
+    });
+});
+
+describe('leaving a thread', () => {
+    const Reader: React.FC<{ node: HTMLElement; list: { current: { rows: () => unknown[] } } }> = ({ node, list }) => {
+        useReadPositionFork(node, 's', list);
+        return null;
+    };
+
+    // The owner scrolls to the end of a1, then leaves within the 400 ms the look waits for the scroll to stop.
+    const scrollThenLeave = async (leave: (unmount: () => void, list: { current: { rows: () => unknown[] } }) => void) => {
+        const now = spyOn(performance, 'now');
+        now.mockReturnValue(10_000);
+        reportHostViewerState({ windowFocused: true, surfaceVisible: true });
+        useSessionUIStore.setState({ currentSessionId: 's' });
+        const node = screen([{ id: 'p1', top: 0, bottom: 80 }, { id: 'a1', top: 100, bottom: 300 }]);
+        Object.defineProperty(node, 'clientHeight', { value: 600 });
+        const list = { current: { rows: () => rows } };
+        const host = document.createElement('div');
+        document.body.append(host);
+        const root = createRoot(host);
+        await act(async () => root.render(React.createElement(Reader, { node, list })));
+        now.mockReturnValue(11_000);
+        node.dispatchEvent(new Event('scroll'));
+        await act(async () => leave(() => root.unmount(), list));
+        now.mockRestore();
+        return readReadRecord('s');
+    };
+
+    test('a switch to another thread right after scrolling records what was on screen', async () => {
+        expect(await scrollThenLeave((unmount) => {
+            useSessionUIStore.setState({ currentSessionId: 'other' });
+            unmount();
+        })).toEqual({ seen: mark('a1', 101) });
+    });
+
+    test('a column closed right after scrolling records what was on screen', async () => {
+        expect(await scrollThenLeave((unmount) => unmount())).toEqual({ seen: mark('a1', 101) });
+    });
+
+    test('a column that already shows another thread\'s rows records nothing for the one it left', async () => {
+        const otherRows = rows.map((row) => JSON.parse(JSON.stringify(row).replaceAll('"sessionID":"s"', '"sessionID":"other"')));
+        expect(await scrollThenLeave((unmount, list) => {
+            list.current = { rows: () => otherRows };
+            unmount();
+        })).toBeNull();
     });
 });

@@ -313,10 +313,11 @@ describe('the desktop focus check', () => {
 describe('the setting route', () => {
   const makeRoutes = () => {
     const routes = new Map();
+    // The tunnel classifier stands in for upstream's tunnel auth: a tunnel daemon reaches the server over loopback with the tunnel's host.
     registerWhileDesktopVisibleRouteFork({
       get: (route, handler) => routes.set(`GET ${route}`, handler),
       post: (route, handler) => routes.set(`POST ${route}`, handler),
-    });
+    }, { classifyRequestScope: (req) => (req.headers.host === 'mac.tunnel.test' ? 'tunnel' : 'local') });
     const call = async (method, { body, remoteAddress = '127.0.0.1', headers = {} } = {}) => {
       let status = 200;
       let answer;
@@ -346,6 +347,7 @@ describe('the setting route', () => {
       { remoteAddress: '192.168.1.20' },
       { headers: { 'x-forwarded-for': '100.64.0.2' } },
       { headers: { 'x-openchamber-relay-connection': 'c1' } },
+      { headers: { host: 'mac.tunnel.test' } },
     ]) {
       expect((await call('GET', request)).status).toBe(403);
       expect((await call('POST', { ...request, body: { whileDesktopVisible: true } })).status).toBe(403);
