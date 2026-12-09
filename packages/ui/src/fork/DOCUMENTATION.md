@@ -141,9 +141,10 @@ Upstream hooks:
   `ForkInboxPushSetting` import on the `@/lib/utils` import line, and
   `<ForkInboxPushSetting />` after the background push section.
 - The service route (`packages/sdk`, `packages/web/server/lib/openchamber-control`,
-  `openchamber-sessions/routes.ts`): `sessions.start` takes `skills` (names) and
-  the created session's first prompt goes through `sendPromptWithSkillsFork`
-  in `openchamber-sessions/prompt-skills.fork.ts`.
+  `openchamber-sessions/routes.ts`): `sessions.start` takes `skills` (names);
+  every session action of the control route (`create`, `send`, `fork`) carries
+  them, and the prompt it sends goes through `sendPromptWithSkillsFork` in
+  `openchamber-sessions/prompt-skills.fork.ts`.
 - Stopping a run (`abort_run`): `lib/shortcuts/config.ts` binds it to
   `ctrl+alt+x` instead of `escape`; `hooks/useComposerAbortEscape.ts` stops on
   one press of that key from anywhere in the window (pinned columns and Mini

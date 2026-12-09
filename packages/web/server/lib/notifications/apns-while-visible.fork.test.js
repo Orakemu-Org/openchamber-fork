@@ -11,6 +11,7 @@ import { focusGateFork, registerWhileDesktopVisibleRouteFork, WHILE_DESKTOP_VISI
 import { createPushFanout } from './push-fanout.js';
 import { createPushTags } from './push-tags.js';
 import { createNotificationTriggerRuntime } from './runtime.js';
+import { applyDesktopHostOptions } from '../desktop-host/options.js';
 
 const FORK_TOPIC = 'com.example.fork';
 const RELAY = 'https://relay.test/v1/push';
@@ -254,7 +255,7 @@ describe('the desktop focus check', () => {
   const gate = (focused, visible) => focusGateFork(() => focused, () => visible)();
 
   // A finished turn while the desktop window has the focus, in the default "only while away" mode.
-  const finishTurnWhileFocused = async () => {
+  const finishTurnWhileFocused = async ({ visible = true } = {}) => {
     const apple = makeFakeApple();
     const split = createApnsSplitFork(createApnsRuntime, {
       fsPromises, path, crypto, http2: apple.http2,
@@ -277,13 +278,14 @@ describe('the desktop focus check', () => {
       broadcastUiNotification: vi.fn(),
       sendApnsToAllUiSessions: split.sendApnsToAllUiSessions,
       clearApnsNotifications: split.clearApnsNotifications,
-      isAnyInteractiveClientVisible: () => true,
-      isAnyUiVisible: () => true,
+      isAnyInteractiveClientVisible: () => visible,
+      isAnyUiVisible: () => visible,
       buildOpenCodeUrl: (route) => `http://opencode.test${route}`,
       getOpenCodeAuthHeaders: () => ({}),
       readSessionMetadata: async () => ({}),
     });
-    runtime.setGetIsWindowFocused(() => true);
+    // The desktop app hands its focus check over as the server's host option; the fork's gate wraps it there.
+    applyDesktopHostOptions({ getIsWindowFocused: () => true }, { notificationEmitter: { setOnDesktopNotification: () => {} }, notificationTrigger: runtime });
     fetchMock.mockClear();
     const info = { id: 'msg_1', sessionID: 'ses_1', role: 'assistant' };
     await runtime.maybeSendPushForTrigger({ type: 'message.updated', properties: { sessionID: 'ses_1', info: { ...info, agent: 'build', time: { created: 1 } } } });
@@ -299,8 +301,10 @@ describe('the desktop focus check', () => {
   it('lets a focused-window notification reach the fork app alone when the setting is on', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(await finishTurnWhileFocused()).toEqual({ fork: [], official: 0, desktopBanners: 0 });
+    expect(await finishTurnWhileFocused({ visible: false })).toEqual({ fork: [], official: 0, desktopBanners: 0 });
     writeConfig({ ...fullConfig, whileDesktopVisible: true });
     expect(await finishTurnWhileFocused()).toEqual({ fork: ['tokenFork'], official: 0, desktopBanners: 0 });
+    expect(await finishTurnWhileFocused({ visible: false })).toEqual({ fork: [], official: 0, desktopBanners: 0 });
   });
 
   it('drops notifications while a desktop window has the focus, unless the setting is on and the server sees that window', () => {
