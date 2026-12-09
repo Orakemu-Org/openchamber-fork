@@ -37,6 +37,22 @@ New files only (no upstream conflicts possible):
   sign and install), `ios.local.env.example`, and `.gitignore`, which keeps
   `ios.local.env` and the originals in `.ios-device/` out of git.
 
+The fork's keys (fixed; Settings cannot change them):
+
+| Key | Where | What it does |
+| --- | --- | --- |
+| `⌘.` | anywhere | shows and focuses the sidebar Inbox; from the Inbox, back to the message box |
+| `←` | an empty message box, with the sidebar on the Inbox | the same as `⌘.`: the keyboard goes to the Inbox, on the open thread's card |
+| `⌘⇧.` | anywhere | Next needs me |
+| `⌃⌥F` | anywhere | switches the sidebar between Sessions and Inbox |
+| `⌃⌥S`, `⌃⌥E` | a thread | snoozes or settles its card |
+| `⌃⌥D` | a thread | marks it handled |
+| `⌘H` | anywhere | goes home; on home, back to the thread |
+| `Esc` | an empty message box | goes home |
+| `⌘⇧N` | anywhere | the Inbox's new-thread flow |
+| `⌘1`…`⌘9` | while an Inbox shows | opens that numbered thread |
+| `⌃⌥X` | anywhere | stops the running agent |
+
 Upstream files edited (these are where a rebase can conflict):
 
 | File | Edit |
@@ -55,6 +71,7 @@ Upstream files edited (these are where a rebase can conflict):
 | `packages/ui/src/lib/guests/start-session.ts` | an extension's first message (`startSession`) attaches its `$skill` mentions through `guestMessageSkills` |
 | `packages/web/server/lib/guests/service-host-api.ts` | `sessions.start` links `link` to the created session through `session.link`; a failed link answers `linked: false` and keeps the session |
 | `packages/ui/src/lib/shortcuts/config.ts` | `abort_run` (stop the running agent) is `ctrl+alt+x` instead of `escape` |
+| `packages/ui/src/components/chat/composer/input/createComposerKeyHandler.ts` | 2 lines, none added: `leftToInboxFork(...)` on the `isAnyAutocompleteOpen` line, which returns when it took `←`, and its import on the `composer/text` import line |
 | `packages/ui/src/hooks/useComposerAbortEscape.ts` | stops on one press of the `abort_run` key from anywhere in the window, instead of a double Escape in the composer |
 | `packages/ui/src/hooks/useKeyboardShortcuts.ts` | 4 lines: the registry's `abort_run` handler goes, so one press stops once |
 | `packages/ui/src/components/chat/composer/ui/ComposerActionButtons.tsx` | 1 line: the Stop tooltip names the key once |
@@ -125,6 +142,7 @@ conflict, so the smoke test below checks each of them:
 | `forkShortcuts.test.ts` | `SHORTCUT_SCHEMA` and `normalizeCombo` (fails if upstream takes one of the five keys, binds `ctrl+alt+x` to anything but `abort_run`, or binds Escape) |
 | the `sessions.start` patch | `control.execute('session.create')` accepting `lead`, `worktree`, `branch`, `folder` and refusing `lead` with `ownWork`; `control.execute('session.link', { sessionId, directory, link })`; `GUEST_ATTACH_URL_MAX`, `GUEST_ATTACH_TITLE_MAX`, `isHttpsUrl` |
 | the stop-key patch | `useComposerAbortEscape` being the only Escape-to-stop path (wired in `useKeyboardShortcuts` and `useMiniChatKeyboardShortcuts`); `stopCurrentOperation`; the `chat.chatInput.actions.stopGeneratingAria` string |
+| `composerLeft.ts` | `createComposerKeyHandler` seeing every composer key before CodeMirror's keymap (the composer's `Prec.highest` intercept), with the draft text, `getCurrentInputSnapshot().hasContent` (attachments and inline drafts), `inputMode`, `isBtwActive`, `openAutocomplete` and `isMobile`; the main column carrying `data-chat-column="main"` and pinned ones `"pinned"` |
 | `useInboxPeekGuard.ts` | `useSidebarPeek` closing on a document `pointerout` with no related target, and `peek.overlayRef` |
 | `useInboxFrameFocus.ts` | the extension frame being an `iframe` inside the pane |
 | `forkFocus.ts` | `focusChatInput` (the chat's message box), `useUIStore.setSidebarOpen` |
@@ -234,6 +252,10 @@ Smoke test after each update (the original spike criteria):
 - [ ] With an agent running: `Esc` (once or twice, in the message box or
       elsewhere) does not stop it; ⌃⌥X stops it; so does the Stop button. The
       Stop button's tooltip and Help (`⌘K H`) name ⌃⌥X.
+- [ ] With the sidebar on the Inbox and the message box empty, `←` puts the
+      keyboard on the open thread's card in the Inbox (`j`/`k` move there);
+      with any text it moves the caret, and with the sidebar on Sessions or
+      closed it does nothing.
 - [ ] ⌃⌥F switches Sessions/Inbox from the chat and from inside the Inbox; when
       it lands on Sessions, typing goes to the message box.
 - [ ] With a session open, ⌘⇧., ⌃⌥S and ⌃⌥E answer with the Inbox's toasts;
