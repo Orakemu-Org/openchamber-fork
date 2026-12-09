@@ -51,6 +51,8 @@ rebase onto a new release touches as few upstream lines as possible.
   `worktree-names`, `rename` and `rename-task`, and (Inbox 4.5) `get-usage`
   and `open-usage`; and the events the fork pushes: `new-thread`, and (4.5)
   `numbers`, `open-number` and `mark-handled`.
+- `inboxFrames.ts`: which frames are the Inbox's (see Invariants);
+  `ForkInboxPanelMark.tsx`: the container that marks its panel on the rail.
 - `inboxNames.ts`: names for the Inbox (4.4). `worktree-names` lists every
   worktree the app knows (`availableWorktreesByProject`) once, by normalized
   folder, with its branch and task title, plus the "name worktrees by branch"
@@ -121,6 +123,10 @@ Upstream hooks:
 - `components/layout/MainLayout.tsx`: the extension page block in `main` is
   `<ForkGuestPage page={guestPage} pages={guestPages} />`, and its import
   replaces the `PluginPane` import (one line for the four-line block).
+- `components/layout/ContextSurfacePanes.tsx` and `apps/MobileWorkspaceDrawer.tsx`:
+  `ForkInboxPanelMark` around `GuestPanelContent` (same lines), and its import on
+  an existing import line, so the Inbox's rail and drawer panels count as Inbox
+  frames.
 - `components/layout/PluginPane.tsx`: `reuseDocument` is also on for
   `surface === 'page'` (same line), so a page frame over the relay takes the
   document `frame-url.ts` kept for the same key.
@@ -228,11 +234,21 @@ iPhone app are in `fork/README.md` at the repository root.
   `{ channel: 'openchamber-inbox-fork', v: 1, action }` to the parent, with
   `return-focus` for `⌘.` and for `Esc` with nothing left to close, and
   `switch-view` for `⌃⌥F`. The fork accepts the message only while the Inbox
-  extension is available, only from an Inbox frame (the sidebar pane's frame,
-  or a frame the host titled with the Inbox guest's name, which is how the right
-  rail draws its panel), and only in exactly that shape
-  (`inboxFrameMessageSchema`, a strict object). Any other message is ignored. The official app ignores it too, and the frame still calls
+  extension is available, only from an Inbox frame, and only in exactly that
+  shape (`inboxFrameMessageSchema`, a strict object). Any other message is
+  ignored. The official app ignores it too, and the frame still calls
   `window.parent.focus()`, so there the window gets the keyboard back.
+- An Inbox frame (`inboxFrames.ts`) is an extension frame (`sandbox` exactly
+  `allow-scripts`, as `PluginPane` draws it) inside a container the fork marks:
+  the sidebar pane and the phone drawer's pane (`data-fork-inbox-pane`), home
+  (`data-fork-home` on the desktop, `data-fork-phone-home` on the phone), and
+  the Inbox's own panel on the right rail and in the phone's workspace drawer
+  (`data-fork-inbox-panel`, set by `ForkInboxPanelMark` for the Inbox's mode
+  only). A frame inside the chat column (`data-chat-column`), a dialog
+  (`data-slot="dialog-content"`) or a guest popover is refused even inside a
+  mark. A message counts only when its `event.source` is the `contentWindow` of
+  such a frame. Home's focus, the number keys and `mark-handled` find their
+  frame with the same check, so a frame's `title` never decides anything.
 - Giving the keyboard back to the chat always runs `window.focus()` and then
   `focusChatInput()`. `⌃⌥F` from the chat or from the frame does it whenever the
   result is Sessions.
@@ -295,8 +311,8 @@ iPhone app are in `fork/README.md` at the repository root.
   handed to the next `hello`, because switching the sidebar from Sessions
   mounts a new frame that cannot hear the push.
 
-- On the phone the frame channel answers for frames titled with the Inbox's
-  name and offers no action only a keyboard sends (`return-focus`,
+- On the phone the frame channel answers for the drawer's and home's Inbox
+  frames and offers no action only a keyboard sends (`return-focus`,
   `switch-view`, `new-thread`); it refuses them with `NOT_SUPPORTED` and says
   `homeKey: null`. Pushed events go to the desktop sidebar only. `page-status`
   is offered on the phone only.
@@ -463,9 +479,16 @@ the sidebar view", and adding one means editing `packages/sdk` and the host
 bridge, both upstream. A message the fork alone understands keeps the change in
 fork files. The sender must be the `contentWindow` of an Inbox frame and the
 message must have the exact shape. The rail's frame carries no guest id (its
-URL holds an opaque grant), so it is recognized by the `title` the host gives
-it, the guest's name. Another extension named "Inbox" could pass that check;
-the two actions only move focus and switch the view, so that costs nothing.
+URL holds an opaque grant), and its `title` is the guest's name, which any page
+the agent draws in the chat or a shared page from someone else can copy while
+its scripts run. Recognising frames by title would hand such a page the
+channel's actions: worktree paths and branches, skills, usage, renames, new
+worktrees, home's settings, and home's keyboard focus. So the fork recognises
+an Inbox frame by where it sits: inside a container only the fork's code draws
+around the Inbox's own frames. The rail's container is upstream's, so the fork
+wraps the panel there in `ForkInboxPanelMark` (one line, plus its import, in
+`ContextSurfacePanes.tsx` and `MobileWorkspaceDrawer.tsx`). The Inbox's hover
+cards are guest popovers portalled to the page body and get no channel.
 
 ### Why stopping a run moved to Control-Option-X and not Escape
 

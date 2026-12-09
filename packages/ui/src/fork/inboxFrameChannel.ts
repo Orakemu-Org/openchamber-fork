@@ -1,7 +1,6 @@
 import React from 'react';
 import { z } from 'zod';
 
-import { useGuestsStore } from '@/lib/guests/store';
 import { createWorktreeSession } from '@/lib/worktreeSessionCreator';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -13,7 +12,7 @@ import { useForkSidebarViewStore } from './sidebarView';
 import { availableSkillsFor, skillMentionsIn } from './guestSkills';
 import { NameError, renameSession, renameWorktreeTask, worktreeNames } from './inboxNames';
 import { readUsage, type UsageReply } from './inboxUsage';
-import { INBOX_GUEST_ID } from './inboxGuest';
+import { inboxFrameOf, sidebarPaneFrame } from './inboxFrames';
 import { usePhoneHomeStatusStore } from './phoneHomeStatus';
 
 export const INBOX_FRAME_CHANNEL = 'openchamber-inbox-fork';
@@ -89,9 +88,6 @@ export const inboxFrameHello = (device: InboxFrameDevice, pending: string[] = []
   const actions = INBOX_FRAME_ACTIONS.filter((action) => frameDeviceOffers(device, action));
   return { version: 2 as const, actions, pending, homeKey: device === 'desktop' ? 'mod+h' as const : null };
 };
-
-export const isInboxFrame = (frame: { inPane: boolean; title: string }, inboxName: string | undefined) =>
-  frame.inPane || (inboxName !== undefined && frame.title === inboxName);
 
 class ChannelError extends Error {
   constructor(readonly code: string, message: string) {
@@ -198,10 +194,8 @@ export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<
   React.useEffect(() => {
     if (!enabled) return;
     const handleMessage = (event: MessageEvent) => {
-      if (event.source === null) return;
-      const frame = Array.from(document.querySelectorAll('iframe')).find((candidate) => candidate.contentWindow === event.source);
-      const inboxName = useGuestsStore.getState().guests.find((guest) => guest.id === INBOX_GUEST_ID)?.name;
-      if (!frame || !isInboxFrame({ inPane: Boolean(paneRef.current?.contains(frame)), title: frame.title }, inboxName)) return;
+      const frame = inboxFrameOf(event.source);
+      if (!frame || frame.contentWindow !== event.source) return;
       const legacy = inboxFrameMessageSchema.safeParse(event.data);
       if (legacy.success) {
         if (device !== 'desktop') return;
@@ -214,12 +208,13 @@ export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [enabled, paneRef, device]);
+  }, [enabled, device]);
 
   const frameEvent = useForkSidebarViewStore((state) => state.frameEvent);
   React.useEffect(() => {
     if (!enabled || device !== 'desktop' || !frameEvent || frameEvent.at === 0) return;
-    const target = paneRef.current?.querySelector('iframe')?.contentWindow;
+    const pane = sidebarPaneFrame();
+    const target = pane && paneRef.current?.contains(pane) ? pane.contentWindow : null;
     if (!target) return;
     target.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, event: frameEvent.name, payload: { seq: frameEvent.seq } }, '*');
   }, [enabled, paneRef, frameEvent, device]);

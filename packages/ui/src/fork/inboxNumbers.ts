@@ -1,11 +1,10 @@
 import { eventMatchesShortcut } from '@/lib/shortcuts';
-import { useGuestsStore } from '@/lib/guests/store';
 import { useUIStore } from '@/stores/useUIStore';
 import { isMacOS } from '@/lib/utils';
 
 import { isHomeOpen } from './home';
 import { INBOX_FRAME_CHANNEL } from './inboxFrameChannel';
-import { INBOX_GUEST_ID } from './inboxGuest';
+import { homeFrame, sidebarPaneFrame } from './inboxFrames';
 import { useForkSidebarViewStore } from './sidebarView';
 
 export const NUMBER_PREFIX = { combo: 'mod', upstreamAction: 'switch_session_tab' } as const;
@@ -27,23 +26,14 @@ const isModifierKey = (key: string, mac: boolean): boolean => key === (mac ? 'Me
 const shown = (frame: HTMLIFrameElement): boolean => frame.getClientRects().length > 0;
 
 const visibleInboxFrame = (): HTMLIFrameElement | null => {
-  const name = useGuestsStore.getState().guests.find((guest) => guest.id === INBOX_GUEST_ID)?.name;
-  if (isHomeOpen() && name) {
-    const home = Array.from(document.querySelectorAll<HTMLIFrameElement>('main iframe')).find((frame) => frame.title === name && shown(frame));
-    if (home) return home;
-  }
+  const home = isHomeOpen() ? homeFrame() : null;
+  if (home && shown(home)) return home;
   if (!useUIStore.getState().isSidebarOpen || useForkSidebarViewStore.getState().view !== 'inbox') return null;
-  const pane = document.querySelector<HTMLIFrameElement>('[data-fork-inbox-pane] iframe');
+  const pane = sidebarPaneFrame();
   return pane && shown(pane) ? pane : null;
 };
 
-export const mountedInboxFrame = (): HTMLIFrameElement | null => {
-  const visible = visibleInboxFrame();
-  if (visible) return visible;
-  const name = useGuestsStore.getState().guests.find((guest) => guest.id === INBOX_GUEST_ID)?.name;
-  const home = name ? Array.from(document.querySelectorAll<HTMLIFrameElement>('main iframe')).find((frame) => frame.title === name) : undefined;
-  return home ?? document.querySelector<HTMLIFrameElement>('[data-fork-inbox-pane] iframe');
-};
+export const mountedInboxFrame = (): HTMLIFrameElement | null => visibleInboxFrame() ?? homeFrame() ?? sidebarPaneFrame();
 
 export const postInboxEvent = (frame: HTMLIFrameElement, event: string, payload: Record<string, boolean | number | string>) => {
   frame.contentWindow?.postMessage({ channel: INBOX_FRAME_CHANNEL, v: 2, event, payload }, '*');

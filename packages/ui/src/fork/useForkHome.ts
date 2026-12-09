@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { useGuestsStore } from '@/lib/guests/store';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { isChatCoveredByPage } from '@/stores/ui/navigationActions';
@@ -11,6 +10,7 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 
 import { escapeGoesHome, escapeTargetOf, goHome, isHomeOpen, keepHomeThroughAutoDraft, restoreSidebarAfterHome, useForkHomeStore } from './home';
 import { INBOX_GUEST_ID } from './inboxGuest';
+import { homeFrame } from './inboxFrames';
 import { useRelayDocumentsPerConnection } from './relayDocuments';
 
 const lastSessionRestoreSettled = (): boolean => {
@@ -19,12 +19,6 @@ const lastSessionRestoreSettled = (): boolean => {
   if (!remembered) return true;
   const sessions = useGlobalSessionsStore.getState();
   return sessions.status === 'error' || (sessions.hasLoaded && !sessions.activeSessions.some((session) => session.id === remembered.sessionId));
-};
-
-const homeFrame = (): HTMLIFrameElement | null => {
-  const name = useGuestsStore.getState().guests.find((guest) => guest.id === INBOX_GUEST_ID)?.name;
-  const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>('main iframe'));
-  return frames.find((frame) => frame.title === name) ?? null;
 };
 
 const useHomeFrameFocus = (enabled: boolean) => {

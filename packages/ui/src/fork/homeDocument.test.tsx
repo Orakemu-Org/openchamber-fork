@@ -14,6 +14,7 @@ import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { getDefaultTheme } from '@/lib/theme/themes';
 import { SyncProvider } from '@/sync/sync-context';
 
+import { homeFrame } from './inboxFrames';
 import { noteEventStreamReady } from './relayDocuments';
 
 const relay = { relayUrl: 'wss://relay.test', serverId: 'home-document', hostEncPubJwk: {} };
@@ -95,6 +96,7 @@ beforeAll(() => {
   useGuestsStore.getState().resetForRuntimeSwitch(runtimeKey);
   useGuestsStore.getState().replaceCatalog([inbox(0), other], runtimeKey);
   container = document.createElement('div');
+  container.setAttribute('data-fork-home', '');
   document.body.append(container);
   root = createRoot(container);
 });
@@ -117,6 +119,7 @@ describe('the home page document over the relay', () => {
     await showPage(null);
     expect(await showPage('inbox')).toBe(first);
     expect(reads).toHaveLength(2);
+    expect(homeFrame()).toBe(container.querySelector('iframe'));
   });
 
   test('a new revision of the extension reads its files again', async () => {
