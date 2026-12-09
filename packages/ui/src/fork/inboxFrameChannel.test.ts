@@ -82,7 +82,7 @@ describe('Inbox frame channel, version 2', () => {
   });
 
   test('a phone frame is offered no key-only action and no home key, and is refused the actions', () => {
-    expect(inboxFrameHello('phone')).toEqual({ version: 2, actions: ['hello', 'list-skills', 'open-draft', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status'], pending: [], homeKey: null });
+    expect(inboxFrameHello('phone')).toEqual({ version: 2, actions: ['hello', 'list-skills', 'open-draft', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events'], pending: [], homeKey: null });
     for (const action of ['return-focus', 'switch-view', 'new-thread'] as const) {
       expect(frameDeviceOffers('phone', action)).toBe(false);
       expect(frameDeviceOffers('desktop', action)).toBe(true);
@@ -98,6 +98,17 @@ describe('Inbox frame channel, version 2', () => {
     expect(status({ text: ' ', attention: false })).toBe(false);
     expect(status({ text: 'x'.repeat(61), attention: true })).toBe(false);
     expect(status({ text: 'All quiet' })).toBe(false);
+  });
+
+  test('only a phone frame may name the bar events its page handles', () => {
+    expect(frameDeviceOffers('phone', 'page-events')).toBe(true);
+    expect(frameDeviceOffers('desktop', 'page-events')).toBe(false);
+    const events = (payload: { events: string | string[]; extra?: boolean }) => inboxFrameRequestSchema.safeParse({ channel: INBOX_FRAME_CHANNEL, v: 2, id: 'e1', action: 'page-events', payload }).success;
+    expect(events({ events: ['new-list'] })).toBe(true);
+    expect(events({ events: [] })).toBe(true);
+    expect(events({ events: [''] })).toBe(false);
+    expect(events({ events: 'new-list' })).toBe(false);
+    expect(events({ events: ['new-list'], extra: true })).toBe(false);
   });
 });
 

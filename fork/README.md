@@ -108,6 +108,7 @@ conflict, so the smoke test below checks each of them:
 | `appLinks.ts` | `parseDeepLink` being the one reader of incoming app links |
 | `apns-while-visible.fork.ts` | see `packages/web/server/lib/notifications/FORK.md` (Ownership): the fanout's phone branch, push-tags' `clear` and pending badge count, the trigger runtime's focus check |
 | `ForkInboxPushSetting.tsx` | `SettingsSection`, `SettingsCheckboxRow`, `reportSettingsSaveState`, `runtimeFetch`; `NotificationSettings` being the Notifications page on every runtime |
+| `ForkPhoneGuestPane.tsx` (New list) | `MOBILE_HEADER_BUTTON_CLASS` keeping `relative` (the 44 px hit area is its `::after`) |
 | `pushTopic.ts` | `@capacitor/app`'s `App.getInfo().id` being the bundle id; the server's `POST /api/push/apns-token` taking an optional `topic` (ignored by servers that do not know it) |
 | `ForkPhoneHomeButton.tsx` | `useComposerRows` building `mobileModelAgentRow` as the phone composer's bottom row with the agent button as its last item, the `home` icon |
 | `ForkGuestPage.tsx` | `MainLayout` rendering extension pages in `main` only through it, with `guestPage` and `useGuestPages()`; `PluginPane` with `mode`, `surface="page"`, `item` and `onDismiss`; `guestPaneVisibility` hiding a pane with `opacity-0 pointer-events-none` and `inert`; Chromium blurring a focused frame when an ancestor turns inert |
@@ -263,6 +264,9 @@ Smoke test after each update (the original spike criteria):
       reaches OC Inbox on the iPhone and not the official app; opening that
       session on the Mac takes the banner off the phone. Unticked, the phone
       gets nothing while the window is in front.
+- [ ] On the phone's Inbox home, the bar shows New list (list icon with a
+      plus) before New thread once the Inbox says it handles it; a tap creates
+      a list.
 - [ ] Light and dark themes both look right.
 
 Roll back: the quickest way is the official app (below). To get an older fork
