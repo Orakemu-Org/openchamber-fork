@@ -16,7 +16,7 @@ import {
     type PositionTarget,
     type ViewportAnchorAlignment,
 } from '@/components/chat/lib/scroll/messageViewportAnchor';
-import { canRestoreDesktopScrollFromFullHistory, captureScrollOnStorageFlush, readSessionScrollPosition, rememberSessionViewport } from '@/components/chat/lib/scroll/sessionScrollMemory';
+import { canRestoreDesktopScrollFromFullHistory, captureScrollOnStorageFlush, readSessionScrollPosition, rememberSessionViewport } from '@/components/chat/lib/scroll/sessionScrollMemory'; import { unseenTargetFork, useReadPositionFork } from '@/fork/readPosition';
 import {
     isWaitingPageRevealPending,
     pendingWaitingPageID,
@@ -902,7 +902,7 @@ export const useChatTimelineScroll = ({
         };
     }, [isLiveFollowActive, realContentOverflowsViewport, scrollNode]);
 
-    const lastSessionKeyRef = React.useRef<string | null>(null);
+    const lastSessionKeyRef = React.useRef<string | null>(null); useReadPositionFork(scrollNode, currentSessionId, listRef);
     React.useLayoutEffect(() => {
         if (!currentSessionId || !currentSessionKey || currentSessionKey === lastSessionKeyRef.current) {
             return;
@@ -931,11 +931,11 @@ export const useChatTimelineScroll = ({
             handledEntryRef.current = { key: currentSessionKey, node: new WeakRef(scrollNode) };
             turnAnchorMemory.restore(currentSessionKey, currentSessionIdRef.current, scrollNode);
             const linkRequest = peekMessageFocus(currentSessionIdRef.current, pinned);
-            if (linkRequest?.messageId === null) focusEnd();
+            const unseen = unseenTargetFork(currentSessionIdRef.current, scrollNode, listRef.current, linkRequest, pinned); if (linkRequest?.messageId === null && !unseen) focusEnd();
             const pageRequested = !pinned && isWaitingPageRevealPending(currentSessionIdRef.current);
-            const remembered = pageRequested ? null : readSessionScrollPosition(currentSessionKey);
+            const remembered = pageRequested ? null : unseen ?? readSessionScrollPosition(currentSessionKey);
             const heldTop = linkRequest || pageRequested || remembered ? null : takeHeldAnchor(scrollNode);
-            const target: PositionTarget | null = linkRequest
+            const target: PositionTarget | null = linkRequest && !unseen
                 ? messageFocusTarget(linkRequest, scrollNode)
                 : remembered ? { kind: 'remembered', anchor: remembered } : null;
             if (target && showPositionTarget(target, scrollNode, currentSessionKey, revealGate, releaseReveal)) {
