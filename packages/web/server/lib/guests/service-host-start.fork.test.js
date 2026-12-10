@@ -55,7 +55,9 @@ describe('sessions.start with a lead, a worktree and a link (fork)', () => {
       undefined,
       { startedByExtension: 'inbox' },
     ]);
-    expect(control.execute.mock.calls[1]).toEqual(['session.link', { sessionId: 'ses_new', directory: '/repo-worktrees/eng-7', link }]);
+    expect(control.execute.mock.calls[1]).toEqual([
+      'session.link', { sessionId: 'ses_new', directory: '/repo-worktrees/eng-7', link }, undefined, { startedByExtension: 'inbox' },
+    ]);
   });
 
   test('keeps and reports the created session when linking fails', async () => {

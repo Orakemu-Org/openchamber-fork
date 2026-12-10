@@ -113,6 +113,29 @@ describe('session.link', () => {
     expect(store.metadata.openchamber.linked_issues).toHaveLength(1);
   });
 
+  test('records the starting tracker item in the same write as the link and leaves it fixed', async () => {
+    const { linker, store } = createLinker({ openchamber: { startedByExtension: 'inbox' } });
+    const target = { url: 'https://linear.app/acme/issue/ENG-3/search', title: 'Search', kind: 'issue' };
+    const other = { url: 'https://linear.app/acme/issue/ENG-4/retry', title: 'Retry', kind: 'issue' };
+    await linker.link({ sessionId: 's1', link: target }, 'inbox');
+    const startLink = { sessionId: 's1', id: 'linear:ENG-3', url: target.url };
+    expect(store.writes).toBe(1);
+    expect(store.metadata.openchamber).toMatchObject({
+      startLink, linked_issues: [{ id: startLink.id, kind: 'linear', provider: 'linear', identifier: 'ENG-3' }],
+    });
+
+    await linker.link({ sessionId: 's1', link: other });
+    await linker.link({ sessionId: 's1', link: { ...target, title: 'New title' } });
+    expect(store.metadata.openchamber.startLink).toEqual(startLink);
+    expect(store.metadata.openchamber.linked_issues.map(({ title }) => title)).toEqual(['New title', 'Retry']);
+  });
+
+  test('does not assign a starting item to an older session when a link is added later', async () => {
+    const { linker, store } = createLinker({ openchamber: { startedByExtension: 'inbox' } });
+    await linker.link({ sessionId: 's1', link: { url: 'https://linear.app/acme/issue/ENG-3/search', title: 'Search', kind: 'issue' } });
+    expect(store.metadata.openchamber.startLink).toBeUndefined();
+  });
+
   test('re-linking an item stored as a legacy Linear entry refreshes it in place and keeps its kind', () => {
     const legacy = { id: 'linear:ENG-1', identifier: 'ENG-1', title: 'Spec', url: 'https://linear.app/x/issue/ENG-1', kind: 'linear', linkedAt: 1 };
     const same = buildLinkEntry({ url: 'https://linear.app/x/issue/ENG-1', title: 'Spec', kind: 'issue' }, 9, { matchTrackerUrl }).entry;
