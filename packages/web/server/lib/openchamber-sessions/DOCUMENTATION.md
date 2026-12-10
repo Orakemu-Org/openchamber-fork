@@ -63,6 +63,10 @@ This module owns server-side session creation, dispatch, forking, archive and me
 
 The ownership marker and link list share one metadata write, so a restart or a failed write cannot separate them. A duplicate does not acquire an owner. User and agent replacements clear the marker, and a copied marker cannot authorize removal in a fork because the marker names the source session. Pre-existing links have no recorded owner.
 
+### Why a service start records its initial link
+
+The extension service host passes the creator identity only on the link from `sessions.start`. The session linker records `openchamber.startLink` with the session ID, stored link ID, and URL in the same write as the link. Ordinary tracker links keep their existing shape and cannot replace that record. Readers check the session ID and current link, so a copied record or a removed link does not identify a work item.
+
 ### Why an absent model is looked up again before it is refused
 
 While OpenCode takes in a changed managed config (a tool switched in Settings),

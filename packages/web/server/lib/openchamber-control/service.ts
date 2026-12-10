@@ -1136,7 +1136,7 @@ export const createOpenChamberControlService = (dependencies: ControlDependencie
           const target: Parameters<typeof sessionLinks.unlink>[0]['target'] = Object(link);
           return sessionLinks.unlink({ sessionId: sessionID, directory, target });
         }
-        return sessionLinks.link({ sessionId: sessionID, directory, link });
+        return sessionLinks.link({ sessionId: sessionID, directory, link }, options.startedByExtension);
       }
       if (action === 'pr.watch' || action === 'pr.unwatch') {
         if (!prWatch) throw new OpenChamberControlError('Waiting on a pull request is not available on this server', 503);

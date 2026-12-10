@@ -4,7 +4,7 @@ import { buildLinkedIssuesPatch, withoutExtensionLinkOwner } from './session-lin
 import type { TrackerRegistry, TrackerImplementation } from '../trackers/tracker-contract.js';
 import type { LinkedIssuesPatch } from './session-linked-issues.js';
 import type { JsonValue } from '@opencode/client';
-import type { SessionMetadata } from './session-metadata-store.js';
+import type { MetadataDecider, SessionMetadata } from './session-metadata-store.js';
 
 export interface LinkEntry {
   id: string;
@@ -26,7 +26,7 @@ interface LinkMatchOptions {
 interface LinkerOptions {
   updateMetadata: (
     sessionId: string,
-    decide: (current: SessionMetadata | undefined) => LinkedIssuesPatch | null,
+    decide: MetadataDecider,
     options: { directory: string },
   ) => Promise<{ changed: boolean }>;
   createError: (message: string, status: number) => Error;
@@ -207,12 +207,20 @@ const isText = (value: unknown): value is string => typeof value === 'string';
 const trimmedText = (value: JsonValue | undefined) => (isText(value) && value.trim() ? value.trim() : null);
 
 export const createSessionLinker = ({ updateMetadata, createError, trackers = null, now = Date.now }: LinkerOptions) => {
-  const link = async ({ sessionId, directory, link: input }: LinkRequest) => {
+  const link = async ({ sessionId, directory, link: input }: LinkRequest, startedByExtension?: string) => {
     if (!sessionId) throw createError('sessionId is required when the call does not come from a session', 400);
     const { entry, error } = buildLinkEntry(input, now(), { matchTrackerUrl: await trackerUrlMatcher(trackers) });
     if (error !== undefined) throw createError(error, 400);
 
-    const { changed } = await updateMetadata(sessionId, (current) => buildLinkPatch(current, entry), { directory: directory ?? '' });
+    const { changed } = await updateMetadata(sessionId, (current) => {
+      const patch = buildLinkPatch(current, entry);
+      if (!startedByExtension) return patch;
+      const { openchamber } = linkMetadataSchema.parse(current);
+      if (openchamber.startedByExtension !== startedByExtension || openchamber.startLink !== undefined) return patch;
+      return {
+        openchamber: { ...patch?.openchamber, startLink: { sessionId, id: entry.id, url: entry.url } },
+      };
+    }, { directory: directory ?? '' });
     return { sessionId, linked: entry, changed };
   };
 
