@@ -11,15 +11,16 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 
 import { listenToFrameEvents } from './frameEvents';
+import { useInboxFrameChannel } from './inboxFrameChannel';
 import { INBOX_FRAME_CHANNEL } from './inboxFrames';
-import { cancelOpenNext, OPEN_NEXT_DELAY_MS, openNext, openNextDelay, openNextText, type OpenNextResult } from './openNext';
+import { cancelOpenNext, OPEN_NEXT_DELAY_MS, openNext, openNextDelay, type OpenNextResult } from './openNext';
 import { composerSentFork, ownerAnsweredFork } from './ownerSent';
 import { ForkOpenNextNotice } from './ForkOpenNextNotice';
 
 const dom = new Window({ url: 'http://host.test' });
 const originals = new Map<string, PropertyDescriptor | undefined>();
 
-type Posted = { channel?: string; v?: number; event?: string; payload?: { sessionId?: string; kind?: string } };
+type Posted = { channel?: string; v?: number; event?: string; payload?: { sessionId?: string; kind?: string }; replyTo?: string; result?: unknown };
 
 let root: Root | null = null;
 
@@ -56,6 +57,12 @@ const inboxFrame = (container: string) => {
   return { frame, posts };
 };
 
+const Harness = () => {
+  const pane = React.useRef<HTMLElement | null>(null);
+  useInboxFrameChannel(true, pane, 'desktop');
+  return <><Toaster /><ForkOpenNextNotice /></>;
+};
+
 beforeAll(() => {
   for (const [key, value] of Object.entries({
     window: dom, document: dom.document, navigator: dom.navigator, localStorage: dom.localStorage, sessionStorage: dom.sessionStorage,
@@ -90,12 +97,14 @@ beforeEach(async () => {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => root?.render(<><Toaster /><ForkOpenNextNotice /></>));
+  await act(async () => root?.render(<React.StrictMode><Harness /></React.StrictMode>));
 });
 
 afterEach(async () => {
-  cancelOpenNext('navigation');
-  await act(async () => root?.unmount());
+  await act(async () => {
+    cancelOpenNext('navigation');
+    root?.unmount();
+  });
   root = null;
 });
 
@@ -143,31 +152,28 @@ describe('open-next', () => {
   test('waits at least 500 ms and at most 5 s, then opens the thread', async () => {
     expect([openNextDelay(0), openNextDelay(2_000), openNextDelay(60_000), openNextDelay(-5)]).toEqual([500, 2_000, 5_000, 500]);
     expect(OPEN_NEXT_DELAY_MS).toEqual({ min: 500, max: 5_000 });
-    const result = openNext(request);
+    const result = start(request);
     expect(await settled(result, 300)).toBe('pending');
-    expect(document.body.textContent).toContain('Next: Tidy the exports · 3 need you');
+    expect(document.body.textContent).toContain('Tidy the exports');
+    expect(document.body.textContent).toContain('· 3 need you');
     expect(await settled(result, 400)).toEqual({ outcome: 'opened' });
     expect(useSessionUIStore.getState().currentSessionId).toBe('ses_next');
   });
 
-  test('says how many need the owner only when some do', () => {
-    expect(openNextText({ title: 'Tidy', left: 0 })).toBe('Next: Tidy');
-  });
-
   test('is cancelled by a key, input, a click elsewhere, a thread switch, another page, Stay and the Inbox', async () => {
     const cases: [() => void, string][] = [
-      [() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })), 'key'],
+      [() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' })), 'key'],
       [() => document.body.dispatchEvent(new InputEvent('input', { bubbles: true })), 'input'],
       [() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), 'click'],
       [() => useSessionUIStore.setState({ currentSessionId: 'ses_other' }), 'navigation'],
       [() => useUIStore.setState({ openGuestPageId: 'inbox' }), 'navigation'],
       [() => { cancelOpenNext('inbox'); }, 'inbox'],
-      [() => Array.from(document.querySelectorAll('button')).find((button) => button.textContent === 'Stay')?.click(), 'stay'],
+      [() => document.querySelector<HTMLButtonElement>('[data-fork-stay]')?.click(), 'stay'],
     ];
     for (const [cancel, reason] of cases) {
       useSessionUIStore.setState({ currentSessionId: 'ses_done' });
       useUIStore.setState({ openGuestPageId: null });
-      const result = openNext(request);
+      const result = start(request);
       advance(50);
       act(cancel);
       expect(await settled(result, 600)).toEqual({ outcome: 'cancelled', reason });
@@ -176,7 +182,7 @@ describe('open-next', () => {
   });
 
   test('a click on its own toast does not cancel it', async () => {
-    const result = openNext(request);
+    const result = start(request);
     advance(50);
     const toast = document.querySelector('.fork-open-next');
     expect(toast).not.toBeNull();
@@ -185,7 +191,7 @@ describe('open-next', () => {
   });
 
   test('holds its countdown while the pointer rests on it', async () => {
-    const result = openNext(request);
+    const result = start(request);
     advance(50);
     act(() => { document.querySelector('.fork-open-next')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); });
     expect(await settled(result, 700)).toBe('pending');
@@ -194,11 +200,37 @@ describe('open-next', () => {
   });
 
   test('a new request replaces the pending one', async () => {
-    const first = openNext(request);
-    const second = openNext({ ...request, sessionId: 'ses_other', title: 'Other' });
+    const first = start(request);
+    const second = start({ ...request, sessionId: 'ses_other', title: 'Other' });
     expect(await first).toEqual({ outcome: 'cancelled', reason: 'replaced' });
     expect(await settled(second, 700)).toEqual({ outcome: 'opened' });
     expect(useSessionUIStore.getState().currentSessionId).toBe('ses_other');
+  });
+
+  test('a focused Inbox frame can open exactly the host preview; stale messages cannot open again', async () => {
+    const sidebar = inboxFrame('data-fork-inbox-pane');
+    const home = inboxFrame('data-fork-home');
+    const send = async (frame: HTMLIFrameElement, id: string, action: string, payload: Record<string, string | number>) => {
+      await act(async () => {
+        const event = new Event('message');
+        Object.defineProperties(event, {
+          source: { value: frame.contentWindow },
+          data: { value: { channel: INBOX_FRAME_CHANNEL, v: 2, id, action, payload } },
+        });
+        window.dispatchEvent(event);
+      });
+    };
+    const next = { ...request, fromSessionId: 'ses_done', delayMs: 5_000 };
+    await send(sidebar.frame, 'preview', 'open-next', next);
+    await send(home.frame, 'key', 'countdown-key', { key: 'next', sessionId: 'ses_done' });
+    expect(sidebar.posts.find((post) => post.replyTo === 'preview')?.result).toEqual({ outcome: 'opened' });
+    expect(home.posts.find((post) => post.replyTo === 'key')?.result).toEqual({ handled: true });
+    expect(useSessionUIStore.getState().currentSessionId).toBe('ses_next');
+    await send(home.frame, 'late-key', 'countdown-key', { key: 'next', sessionId: 'ses_done' });
+    await send(home.frame, 'late-preview', 'open-next', next);
+    expect(home.posts.find((post) => post.replyTo === 'late-key')?.result).toEqual({ handled: true });
+    expect(home.posts.find((post) => post.replyTo === 'late-preview')?.result).toEqual({ outcome: 'cancelled', reason: 'navigation' });
+    expect(document.querySelector('[data-fork-go]')).toBeNull();
   });
 
   test('never starts under a dialog, or for a thread this window cannot open', async () => {
@@ -266,7 +298,24 @@ describe('open-next above the composer', () => {
     column.remove();
     const result = start(request);
     advance(10);
-    expect(document.querySelector('[data-sonner-toast].fork-open-next')?.textContent).toContain('Next: Tidy the exports');
+    expect(document.querySelector('[data-sonner-toast] .fork-open-next')?.textContent).toContain('Tidy the exports');
+    expect(document.querySelector('[data-sonner-toast] [role="status"]')?.textContent).toContain('Escape or Stay keeps this thread.');
+    expect(await settled(result, 2_100)).toEqual({ outcome: 'opened' });
+  });
+
+  test('Tab can leave the toast when there is no composer to return to', async () => {
+    editor.blur();
+    column.remove();
+    const result = start(request);
+    advance(10);
+    act(() => { document.querySelector<HTMLButtonElement>('[data-fork-go]')?.focus(); });
+    expect(document.activeElement?.hasAttribute('data-fork-go')).toBe(true);
+    expect(key({ key: 'Tab' }).defaultPrevented).toBe(false);
+    act(() => {
+      const other = document.createElement('button');
+      document.body.append(other);
+      other.focus();
+    });
     expect(await settled(result, 2_100)).toEqual({ outcome: 'opened' });
   });
 
@@ -290,18 +339,57 @@ describe('open-next above the composer', () => {
     expect(await settled(result, 200)).toEqual({ outcome: 'opened' });
   });
 
-  test('Tab reaches Stay and holds the countdown; Tab again goes back to the composer and resumes; Stay keeps the thread', async () => {
+  test('Tab and Shift+Tab traverse both buttons and return to the composer; Stay restores composer focus', async () => {
     const result = start(request);
     advance(500);
     expect(key({ key: 'Tab' }).defaultPrevented).toBe(true);
     expect(document.activeElement?.hasAttribute('data-fork-stay')).toBe(true);
     expect(await settled(result, 5_000)).toBe('pending');
-    key({ key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(editor);
-    expect(await settled(result, 1_000)).toBe('pending');
     key({ key: 'Tab' });
+    expect(document.activeElement?.hasAttribute('data-fork-go')).toBe(true);
+    key({ key: 'Tab' });
+    expect(document.activeElement).toBe(editor);
+    key({ key: 'Tab', shiftKey: true });
+    expect(document.activeElement?.hasAttribute('data-fork-go')).toBe(true);
+    key({ key: 'Tab', shiftKey: true });
+    expect(document.activeElement?.hasAttribute('data-fork-stay')).toBe(true);
     act(() => { slot.querySelector<HTMLButtonElement>('[data-fork-stay]')?.click(); });
     expect(await settled(result, 0)).toEqual({ outcome: 'cancelled', reason: 'stay' });
+    expect(document.activeElement).toBe(editor);
+  });
+
+  for (const surface of ['composer', 'toast']) {
+    test(`Go to next in the ${surface} opens the preview immediately and only once`, async () => {
+      if (surface === 'toast') column.remove();
+      const result = start(request);
+      advance(10);
+      const go = document.querySelector<HTMLButtonElement>('[data-fork-go]');
+      expect(go?.textContent).toContain('Go to next');
+      expect(document.querySelector('[data-fork-stay] kbd')?.textContent).toBe('Esc');
+      act(() => { go?.click(); });
+      expect(await settled(result, 0)).toEqual({ outcome: 'opened' });
+      expect(useSessionUIStore.getState().currentSessionId).toBe('ses_next');
+      act(() => { useSessionUIStore.setState({ currentSessionId: 'ses_other' }); go?.click(); });
+      advance(5_100);
+      expect(useSessionUIStore.getState().currentSessionId).toBe('ses_other');
+    });
+  }
+
+  test('the physical Next needs me chord opens the preview before the global handler can jump', async () => {
+    const result = start(request);
+    advance(10);
+    expect(document.activeElement).toBe(editor);
+    key({ key: 'Control' });
+    key({ key: 'Shift', ctrlKey: true });
+    let globalJumps = 0;
+    const globalJump = () => { globalJumps += 1; };
+    window.addEventListener('keydown', globalJump);
+    const chord = key({ key: '>', code: 'Period', ctrlKey: true, shiftKey: true });
+    window.removeEventListener('keydown', globalJump);
+    expect(chord.defaultPrevented).toBe(true);
+    expect(globalJumps).toBe(0);
+    expect(await settled(result, 0)).toEqual({ outcome: 'opened' });
+    expect(useSessionUIStore.getState().currentSessionId).toBe('ses_next');
   });
 
   test('Escape keeps the thread and reaches nothing else, so it neither goes home nor reaches the composer', async () => {
