@@ -694,7 +694,9 @@ only when they are listed, and an older fork never lists them.
   - `question`: the owner answered a question in the app: the question dock,
     the question card, the web search consent (all through `replyToForm`,
     `sync/session-actions.ts:2224`) or a recovered question's answer
-    (`sendRecoveredFormAnswer`, `:2313`).
+    (`sendRecoveredFormAnswer`, `:2313`), or submitted an answer to a page
+    that holds the turn (`answerRenderedPage`). A page asked with `answerLater`,
+    a decline, and a report that a page couldn't be drawn don't start a countdown.
   - `permission`: the owner chose allow once, allow always or deny on a
     permission card (`usePermissionResponse.ts:43`).
 

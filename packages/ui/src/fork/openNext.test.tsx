@@ -5,6 +5,7 @@ import { Window } from 'happy-dom';
 import { Toaster } from 'sonner';
 
 import type { Session } from '@/lib/opencode/model';
+import { answerRenderedPage } from '@/lib/renderPageAnswer';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -140,6 +141,20 @@ describe('message-sent', () => {
     listenToFrameEvents(sidebar.frame, []);
     ownerAnsweredFork('ses_child', 'question');
     expect(sidebar.posts).toHaveLength(2);
+  });
+
+  test('a successful answer to a blocking page tells Inbox, even while the turn is running', async () => {
+    const sidebar = inboxFrame('data-fork-inbox-pane');
+    listenToFrameEvents(sidebar.frame, ['message-sent']);
+    const answer = { sessionId: 'ses_done', callId: 'call_question', summary: 'Continue', data: null };
+    await answerRenderedPage(answer, { blocksTurn: false });
+    await answerRenderedPage({ sessionId: answer.sessionId, callId: answer.callId, notDrawn: ['Invalid program'] }, { blocksTurn: true });
+    spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ error: 'Already answered' }, { status: 409 }));
+    await expect(answerRenderedPage(answer, { blocksTurn: true })).rejects.toThrow('Already answered');
+    expect(sidebar.posts).toEqual([]);
+
+    await answerRenderedPage(answer, { blocksTurn: true });
+    expect(sidebar.posts.map((post) => post.payload)).toEqual([{ sessionId: 'ses_done', kind: 'question' }]);
   });
 });
 

@@ -28,14 +28,14 @@ export function UiPageFrame({ part, source, ask }: { part: ToolPart; source: str
     const submit = React.useCallback(async (answer: UiBlockAnswer) => {
         const summary = pageAnswerSummary(answer.summary);
         try {
-            await answerRenderedPage({ sessionId: sessionID, callId: callID, summary, data: answer.data });
+            await answerRenderedPage({ sessionId: sessionID, callId: callID, summary, data: answer.data }, { blocksTurn: blocking });
             setSentSummary(summary);
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             toast.error(t('chat.htmlRender.answerFailed'), { description: message });
             throw error;
         }
-    }, [callID, sessionID, t]);
+    }, [blocking, callID, sessionID, t]);
 
     const host = React.useMemo<UiBlockHost>(() => {
         const answered = ask.kind === 'answered' ? uiBlockAnswerData.safeParse(ask.data) : null;
