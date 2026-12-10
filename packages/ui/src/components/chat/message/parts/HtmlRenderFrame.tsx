@@ -377,6 +377,7 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
     const [note, setNote] = React.useState('');
     const [noteOpen, setNoteOpen] = React.useState(false);
     const [decline, sendDecline] = usePageDecline(part.sessionID, part.callID);
+    const blocksTurn = pageBlocksTurn(ask);
     const answerState = React.useMemo<HtmlRenderAnswerState>(() => {
         if (ask.kind === 'answered') return { waiting: false, answer: ask.data };
         if (sent) return { waiting: false, answer: sent.data };
@@ -385,7 +386,7 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
     const deliverAnswer = React.useCallback(async (submission: HtmlRenderSubmission) => {
         setSubmitting(true);
         try {
-            await answerRenderedPage({ sessionId: part.sessionID, callId: part.callID, ...submission });
+            await answerRenderedPage({ sessionId: part.sessionID, callId: part.callID, ...submission }, { blocksTurn });
             setSent(submission);
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
@@ -394,7 +395,7 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
         } finally {
             setSubmitting(false);
         }
-    }, [part.callID, part.sessionID, t]);
+    }, [blocksTurn, part.callID, part.sessionID, t]);
     const handleSubmit = React.useCallback(
         (submission: HtmlRenderSubmission) => deliverAnswer(withPageNote(submission, note, t('chat.uiBlock.note.label'))),
         [deliverAnswer, note, t],
@@ -418,7 +419,7 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
             .then(() => setNotDrawnReport('sent'), () => setNotDrawnReport('failed'));
     }, [decline, notDrawnReport, part.callID, part.sessionID, waiting]);
     const canAnnotate = !isVSCodeRuntime() && loadedHtml !== null && !notDrawn;
-    const blocking = waiting && pageBlocksTurn(ask);
+    const blocking = waiting && blocksTurn;
     const [declineInPage, setDeclineInPage] = React.useState<boolean | null>(null);
     const declineButton = waiting && declineInPage === false
         ? <DeclinePageButton onDecline={sendDecline} disabled={submitting || decline === 'sending' || notDrawnReport === 'sending'} />
