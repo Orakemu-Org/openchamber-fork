@@ -735,15 +735,17 @@ only when they are listed, and an older fork never lists them.
   the last click.
 - **`open-next { sessionId, title, left, delayMs }`**: `sessionId` 1 to 256
   characters, `title` 1 to 200 after trimming, `left` an integer 0 to 10 000,
-  `delayMs` a number. The answer comes when the countdown settles:
+  `delayMs` a number. Clients that know about `countdown-key` also pass
+  `fromSessionId` (a session ID or null); a stale request after navigation is
+  cancelled before it can replace or restart a countdown. The answer comes when the countdown settles:
   `{ outcome: 'opened' }` or `{ outcome: 'cancelled', reason }`, `reason`
   one of `stay`, `key`, `input`, `click`, `navigation`, `replaced`, `inbox`,
   `dialog`, `unavailable`. The fork:
-  - waits `delayMs` clamped to 500 to 5 000 ms, showing a notice directly
-    above the composer of the open thread (`ForkOpenNextNotice.tsx`): "Opening
-    <title> in 2 s", the seconds updated each second, "· <left> need you"
-    when `left` is above 0, a Stay button and a line that empties over the
-    delay. It has the composer's width and sits above everything docked
+  - waits `delayMs` clamped to 500 to 5 000 ms (Inbox requests 5 000 ms),
+    showing the title, seconds and remaining needs above the composer
+    (`ForkOpenNextNotice.tsx`). Stay shows Esc; Go to next shows the fixed
+    Next needs me shortcut (`⌘⇧.` on macOS, Ctrl+Shift+. elsewhere) and opens
+    the preview immediately. The notice has the composer's width and sits above everything docked
     there: the queued-message strip and the composer's other top rows are
     inside the composer card, and a floating panel (a permission or question
     card, `/btw`, the prompt history search, web search consent) is raised
@@ -751,11 +753,11 @@ only when they are listed, and an older fork never lists them.
     published clearance, as upstream's status row does. Its height is added
     to the transcript's tail reserve, as a floating panel's is, so the last
     line moves up and is never covered;
-  - shows today's toast instead ("Next: <title> · <left> need you", Stay, the
-    app's countdown ring) when no composer of the main column shows: home or
+  - uses the same controls and countdown in a toast when no composer of
+    the main column shows: home or
     another page is open, the composer is the draft or the expanded one, or
     the thread is read-only;
-  - cancels on any key pressed in the app window (`key`), input anywhere in
+  - cancels on ordinary keys pressed in the app window (`key`), input anywhere in
     it, such as dictation or a paste from the menu (`input`), a press outside
     the notice (`click`), a thread or draft opening, home, another page,
     Settings or the palette opening or closing (`navigation`), Stay, Escape
@@ -763,20 +765,28 @@ only when they are listed, and an older fork never lists them.
     `open-next` (`replaced`: one countdown at a time, the newer one runs).
     Escape is taken in a window capture listener and goes no further, so it
     neither goes home nor reaches the composer; it never stopped an agent
-    (that is `⌃⌥X`). Tab and Shift+Tab move the keyboard to Stay and back to
-    where it was without cancelling; Enter or Space on Stay is Stay;
+    (that is `⌃⌥X`). Modifier presses alone don't cancel, so the Next needs me
+    chord can be assembled. From the composer, Tab goes through Stay and Go
+    to next and back; Shift+Tab reverses that order. The notice doesn't take
+    focus when it appears;
   - holds the countdown, text and line, while the pointer rests on the notice
-    or the keyboard is on Stay, and resumes from where it stopped. With
+    or either button has focus, and resumes from where it stopped. With
     reduced motion the line is left out and the text still counts;
   - answers `dialog` at once, and at the end, while a modal or portalled
     popup owns the keys, and `unavailable` when this window holds no such
     session;
   - then opens the thread (home and other pages close) and puts the keyboard
     in its message box.
-- **`cancel-next`** → `{ cancelled: boolean }` (whether a countdown was
-  running). Keys and clicks inside an Inbox frame never reach the app window,
-  so the Inbox sends this when the owner presses a key or clicks in one of its
-  frames during the countdown.
+- **`cancel-next`** → `{ cancelled: boolean }` (whether the countdown was
+  stopped). Keys and clicks inside an Inbox frame never reach the app window,
+  so the Inbox forwards ordinary input and pointer presses. Clients that know about
+  `countdown-key` add `{ sessionId }`, so input in any Inbox frame can cancel
+  the countdown for the thread that frame is on.
+- **`countdown-key { key: 'next' | 'stay', sessionId: string | null }`** →
+  `{ handled: boolean }`. Inbox frames forward the Next needs me chord and
+  Escape here when this action is advertised. The fork uses its active
+  preview. If the thread already changed before the frame's message arrived,
+  it answers `handled: true` so the same key cannot open another thread.
 - On the phone none of these are offered: its `hello` lists none of them and
   requests answer `NOT_SUPPORTED`. The phone would need `message-sent` from
   its composer to the drawer's and home's frames (the drawer's frame exists
@@ -798,7 +808,10 @@ event is raised there, each on an existing line.
 
 The host's toast takes no action button and reports nothing back, and the
 frame never sees a key pressed in the chat. The fork's toast, listeners and
-answer let the Inbox keep only the choice of the thread and its setting.
+answer let the Inbox keep only the choice of the thread and its setting. The
+fallback toast shares the composer's notice contents and clock. It is
+scheduled after effect setup so React's development effect replay doesn't
+publish and dismiss a duplicate toast.
 
 #### Why the notice rides above the floating panel and reserves its height
 

@@ -1,8 +1,7 @@
-import type { CSSProperties } from 'react';
 import { create } from 'zustand';
 
-import { toast } from '@/components/ui/toast';
 import { openGuestSession } from '@/lib/guests/workspace';
+import { isIMECompositionEvent } from '@/lib/ime';
 import { afterDelay } from '@/lib/timing/afterDelay';
 import { onNextFrame } from '@/lib/timing/onNextFrame';
 import { isChatCoveredByPage } from '@/stores/ui/navigationActions';
@@ -12,15 +11,12 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { getAllSyncSessionMap } from '@/sync/sync-refs';
 
 import { returnKeyboardToChat } from './forkFocus';
+import { matchForkShortcut } from './forkShortcuts';
 import { keysOwnedElsewhere } from './keysOwned';
 
 export const OPEN_NEXT_DELAY_MS = { min: 500, max: 5_000 } as const;
 
 export const OPEN_NEXT_CLASS = 'fork-open-next';
-
-const TOAST_STYLE: CSSProperties = {};
-
-const STAY_BUTTON = `.${OPEN_NEXT_CLASS} [data-fork-stay], .${OPEN_NEXT_CLASS} [data-button]`;
 
 type OpenNextRequest = { sessionId: string; title: string; left: number; delayMs: number };
 
@@ -30,21 +26,19 @@ export type OpenNextResult = { outcome: 'opened' } | { outcome: 'cancelled'; rea
 
 export type OpenNextNotice = {
   key: number;
-  slot: HTMLElement;
+  slot: HTMLElement | null;
   title: string;
   left: number;
   totalMs: number;
   remainingMs: number;
   since: number | null;
+  stay: () => void;
+  go: () => void;
 };
 
 export const useOpenNextNoticeStore = create<{ notice: OpenNextNotice | null }>(() => ({ notice: null }));
 
 export const openNextDelay = (ms: number): number => Math.min(OPEN_NEXT_DELAY_MS.max, Math.max(OPEN_NEXT_DELAY_MS.min, Math.round(ms)));
-
-export const openNextText = (request: Pick<OpenNextRequest, 'title' | 'left'>): string => (
-  `Next: ${request.title}${request.left > 0 ? ` · ${request.left} need you` : ''}`
-);
 
 export const remainingOf = (notice: Pick<OpenNextNotice, 'remainingMs' | 'since'>, now: number): number => (
   notice.since === null ? notice.remainingMs : Math.max(0, notice.remainingMs - (now - notice.since))
@@ -52,12 +46,18 @@ export const remainingOf = (notice: Pick<OpenNextNotice, 'remainingMs' | 'since'
 
 export const secondsLeft = (remainingMs: number): number => Math.max(1, Math.ceil(remainingMs / 1000));
 
-let pending: { cancel: (reason: CancelReason) => void } | null = null;
+let pending: { cancel: (reason: CancelReason) => void; go: () => void } | null = null;
 let shown = 0;
 
 export const cancelOpenNext = (reason: CancelReason): boolean => {
   const current = pending;
   current?.cancel(reason);
+  return current !== null;
+};
+
+export const openNextNow = (): boolean => {
+  const current = pending;
+  current?.go();
   return current !== null;
 };
 
@@ -85,19 +85,18 @@ export const openNext = (request: OpenNextRequest): Promise<OpenNextResult> => {
   const slot = shownComposerSlot();
   return new Promise((resolve) => {
     const key = ++shown;
-    const toastId = `${OPEN_NEXT_CLASS}-${key}`;
     const totalMs = openNextDelay(request.delayMs);
     const stops: (() => void)[] = [];
     const holds = new Set<'pointer' | 'focus'>();
     let remaining = totalMs;
     let startedAt = 0;
     let stopTimer: (() => void) | null = null;
-    let focusBefore: HTMLElement | null = null;
+    let focusBefore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const publish = () => {
-      if (!slot) return;
       useOpenNextNoticeStore.setState({ notice: {
         key, slot, title: request.title, left: request.left, totalMs, remainingMs: remaining, since: stopTimer ? startedAt : null,
+        stay, go: open,
       } });
     };
     const finish = (result: OpenNextResult): boolean => {
@@ -106,15 +105,27 @@ export const openNext = (request: OpenNextRequest): Promise<OpenNextResult> => {
       stopTimer?.();
       stopTimer = null;
       for (const stop of stops.splice(0)) stop();
-      if (slot) useOpenNextNoticeStore.setState({ notice: null });
-      else toast.dismiss(toastId);
+      useOpenNextNoticeStore.setState({ notice: null });
       resolve(result);
       return true;
     };
-    const entry = { cancel: (reason: CancelReason) => { finish({ outcome: 'cancelled', reason }); } };
+    const restoreFocus = () => {
+      const active = document.activeElement;
+      if (focusBefore?.isConnected && focusBefore !== document.body) focusBefore.focus();
+      else if (slot) returnKeyboardToChat();
+      return document.activeElement !== active;
+    };
+    const stay = () => entry.cancel('stay');
+    const entry = {
+      cancel: (reason: CancelReason) => {
+        const restore = reason === 'stay' && inNotice(document.activeElement);
+        if (finish({ outcome: 'cancelled', reason }) && restore) restoreFocus();
+      },
+      go: () => open(),
+    };
 
     const open = () => {
-      stopTimer = null;
+      if (pending !== entry) return;
       if (keysOwnedElsewhere()) return entry.cancel('dialog');
       if (!canOpen(request.sessionId)) return entry.cancel('unavailable');
       if (!finish({ outcome: 'opened' })) return;
@@ -140,19 +151,30 @@ export const openNext = (request: OpenNextRequest): Promise<OpenNextResult> => {
       else if (!stopTimer && pending === entry) run();
     };
 
-    const toggleStayFocus = () => {
-      const stay = document.querySelector<HTMLElement>(STAY_BUTTON);
-      if (stay && document.activeElement !== stay) {
-        focusBefore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        stay.focus();
-        return;
-      }
-      const back = focusBefore;
-      focusBefore = null;
-      if (back?.isConnected) back.focus();
-      else returnKeyboardToChat();
+    const moveFocus = (backward: boolean): boolean => {
+      const active = document.activeElement;
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(
+        `[data-fork-open-next-key="${key}"] [data-fork-open-next-action]`,
+      ));
+      if (!buttons.length) return false;
+      const index = buttons.findIndex((button) => button === active);
+      if (index < 0 && active !== document.body && !slot?.contains(active)) return false;
+      const next = index < 0 ? (backward ? buttons.length - 1 : 0) : index + (backward ? -1 : 1);
+      if (!buttons[next]) return restoreFocus();
+      buttons[next].focus();
+      return true;
     };
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isIMECompositionEvent(event) || keysOwnedElsewhere()) {
+        entry.cancel('key');
+        return;
+      }
+      if (matchForkShortcut(event) === 'next-needs-me') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!event.repeat) open();
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -160,11 +182,13 @@ export const openNext = (request: OpenNextRequest): Promise<OpenNextResult> => {
         return;
       }
       if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        toggleStayFocus();
+        if (moveFocus(event.shiftKey)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
         return;
       }
+      if (event.key === 'Shift' || event.key === 'Control' || event.key === 'Alt' || event.key === 'Meta') return;
       if ((event.key === 'Enter' || event.key === ' ') && inNotice(event.target)) return;
       entry.cancel('key');
     };
@@ -173,18 +197,31 @@ export const openNext = (request: OpenNextRequest): Promise<OpenNextResult> => {
       if (!inNotice(event.target)) entry.cancel('click');
     };
     const onPointerOver = (event: PointerEvent) => holdWhile('pointer', inNotice(event.target));
-    const onFocusIn = (event: FocusEvent) => holdWhile('focus', inNotice(event.target));
+    const onPointerOut = (event: PointerEvent) => holdWhile('pointer', inNotice(event.relatedTarget));
+    const onFocusIn = (event: FocusEvent) => {
+      if (inNotice(event.target) && !inNotice(event.relatedTarget) && event.relatedTarget instanceof HTMLElement) {
+        focusBefore = event.relatedTarget;
+      }
+      holdWhile('focus', inNotice(event.target));
+    };
+    const onFocusOut = (event: FocusEvent) => holdWhile('focus', inNotice(event.relatedTarget));
     window.addEventListener('keydown', onKey, true);
     document.addEventListener('input', onInput, true);
+    document.addEventListener('compositionstart', onInput, true);
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('pointerover', onPointerOver, true);
+    window.addEventListener('pointerout', onPointerOut, true);
     document.addEventListener('focusin', onFocusIn, true);
+    document.addEventListener('focusout', onFocusOut, true);
     stops.push(
       () => window.removeEventListener('keydown', onKey, true),
       () => document.removeEventListener('input', onInput, true),
+      () => document.removeEventListener('compositionstart', onInput, true),
       () => window.removeEventListener('pointerdown', onPointerDown, true),
       () => window.removeEventListener('pointerover', onPointerOver, true),
+      () => window.removeEventListener('pointerout', onPointerOut, true),
       () => document.removeEventListener('focusin', onFocusIn, true),
+      () => document.removeEventListener('focusout', onFocusOut, true),
       useSessionUIStore.subscribe((state, previous) => {
         if (state.currentSessionId !== previous.currentSessionId || state.newSessionDraft.open !== previous.newSessionDraft.open) entry.cancel('navigation');
       }),
@@ -195,16 +232,6 @@ export const openNext = (request: OpenNextRequest): Promise<OpenNextResult> => {
     );
 
     pending = entry;
-    if (!slot) {
-      toast.info(openNextText(request), {
-        id: toastId,
-        duration: Infinity,
-        className: `oc-toast-timed ${OPEN_NEXT_CLASS}`,
-        style: Object.assign({}, TOAST_STYLE, { '--oc-toast-duration': `${remaining}ms` }),
-        action: { label: 'Stay', onClick: () => entry.cancel('stay') },
-        onDismiss: () => entry.cancel('stay'),
-      });
-    }
     run();
   });
 };
