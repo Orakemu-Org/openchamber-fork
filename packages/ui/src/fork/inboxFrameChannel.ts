@@ -18,8 +18,9 @@ import { listenToFrameEvents } from './frameEvents';
 import { announceAfterOptIn } from './inboxFocused';
 import { cancelOpenNext, openNext, openNextNow, type OpenNextResult } from './openNext';
 import { sessionTabStates, watchSessionTabsForInbox, type SessionTabsReply } from './sessionTabs';
+import { subscribeInboxBackgroundActivity, watchInboxBackgroundActivity } from './inboxBackgroundActivity';
 
-const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events', 'frame-events', 'open-next', 'cancel-next', 'countdown-key', 'session-tabs'] as const;
+const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events', 'frame-events', 'open-next', 'cancel-next', 'countdown-key', 'session-tabs', 'background-activity'] as const;
 
 type InboxFrameAction = (typeof INBOX_FRAME_ACTIONS)[number];
 
@@ -82,6 +83,7 @@ export const inboxFrameRequestSchema = z.discriminatedUnion('action', [
     payload: z.strictObject({ key: z.enum(['next', 'stay']), sessionId: z.string().min(1).max(256).nullable() }),
   }),
   z.strictObject({ ...envelope, action: z.literal('session-tabs'), payload: z.strictObject({ sessionIds: z.array(z.string().min(1).max(256)).max(2_000) }) }),
+  z.strictObject({ ...envelope, action: z.literal('background-activity') }),
   z.strictObject({
     ...envelope,
     action: z.literal('open-draft'),
@@ -214,6 +216,9 @@ const answer = async (request: InboxFrameRequest, device: InboxFrameDevice, fram
     }
     case 'session-tabs':
       return sessionTabStates(request.payload.sessionIds);
+    case 'background-activity':
+      subscribeInboxBackgroundActivity(frame);
+      return { done: true };
     case 'switch-view':
       toggleSidebarView();
       return { done: true };
@@ -257,7 +262,11 @@ export const useInboxFrameChannel = (enabled: boolean, paneRef: React.RefObject<
       if (parsed.success) void answerFrame(frame, parsed.data, device);
     };
     window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
+    const stopWatchingActivity = watchInboxBackgroundActivity();
+    return () => {
+      stopWatchingActivity();
+      window.removeEventListener('message', handleMessage);
+    };
   }, [enabled, device]);
 
   React.useEffect(() => {

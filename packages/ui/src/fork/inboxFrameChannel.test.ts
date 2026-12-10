@@ -72,12 +72,12 @@ describe('Inbox frame channel, version 2', () => {
   });
 
   test('hello names the version and every action', () => {
-    expect(inboxFrameHello('desktop')).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'frame-events', 'open-next', 'cancel-next', 'countdown-key', 'session-tabs'], pending: [], homeKey: 'mod+h' });
+    expect(inboxFrameHello('desktop')).toEqual({ version: 2, actions: ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'frame-events', 'open-next', 'cancel-next', 'countdown-key', 'session-tabs', 'background-activity'], pending: [], homeKey: 'mod+h' });
     expect(inboxFrameHello('desktop', ['new-thread']).pending).toEqual(['new-thread']);
   });
 
   test('a phone frame is offered no key-only action and no home key, and is refused the actions', () => {
-    expect(inboxFrameHello('phone')).toEqual({ version: 2, actions: ['hello', 'list-skills', 'open-draft', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events'], pending: [], homeKey: null });
+    expect(inboxFrameHello('phone')).toEqual({ version: 2, actions: ['hello', 'list-skills', 'open-draft', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events', 'background-activity'], pending: [], homeKey: null });
     for (const action of ['return-focus', 'switch-view', 'new-thread', 'frame-events', 'open-next', 'cancel-next', 'countdown-key', 'session-tabs'] as const) {
       expect(frameDeviceOffers('phone', action)).toBe(false);
       expect(frameDeviceOffers('desktop', action)).toBe(true);

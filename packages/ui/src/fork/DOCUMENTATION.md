@@ -662,6 +662,25 @@ delete backward), so home would not open from the chat. The capture listener
 that takes over `mod+shift+n` takes the home key as well, before the editor
 sees it.
 
+## Background activity
+
+On desktop and phone, `hello` lists `background-activity` when Inbox can subscribe
+through the fork channel. Send it once per frame. The first event and each
+update have the same name and carry
+`[[sessionId, backgroundCount, unclassifiedCount, scriptWaitCount], …]`, at most 2,000 entries.
+An empty list clears the counts.
+
+The counts come from the live index behind the composer's background-command
+strip. The shell list can recover active commands without saying which ones
+the turn is waiting for. Inbox adds those counts only for live idle sessions.
+The separate `shells` permission still governs command details, output, and
+stop controls.
+
+Script wait counts use the same live list as the chat's wait strip, filtered to
+`source: "script"` and `status: "waiting"`. Inbox receives counts only, without
+the script, its arguments, or its target. A stopped watch or a watch handing
+off its result no longer counts.
+
 ## The next thread after a reply
 
 The Inbox (5.10, its setting off by default) can open the next thread that

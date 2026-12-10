@@ -8,6 +8,7 @@ import { normalizeProjectPath } from '@/lib/projectResolution';
 export type TrackedShell = RunningShell & {
   directory: string;
   background: boolean;
+  backgroundUnconfirmed?: true;
 };
 
 export type EndedShellStatus = 'exited' | 'timeout' | 'killed' | 'stopped' | 'unknown';
@@ -120,6 +121,7 @@ const sameShell = (left: TrackedShell | undefined, right: TrackedShell): boolean
   && left.file === right.file
   && left.startedAt === right.startedAt
   && left.background === right.background
+  && left.backgroundUnconfirmed === right.backgroundUnconfirmed
 );
 
 type SettleOutcome = 'background' | 'ended';
@@ -156,7 +158,8 @@ export const applyBackgroundShellEvents = (rawDirectory: string, payloads: reado
   for (const payload of payloads) {
     if (payload.type === 'shell.started') {
       const { id } = payload.properties.shell;
-      const background = current().get(id)?.background ?? settledInBackground.has(id);
+      const tracked = current().get(id);
+      const background = tracked && !tracked.backgroundUnconfirmed ? tracked.background : settledInBackground.has(id);
       const shell: TrackedShell = { ...payload.properties.shell, directory: normalizeDirectory(rawDirectory), background };
       touch(shell.id);
       if (sameShell(current().get(shell.id), shell)) continue;
@@ -190,9 +193,10 @@ export const applyBackgroundShellEvents = (rawDirectory: string, payloads: reado
       rememberSettledInBackground(backgroundedID);
       continue;
     }
-    if (tracked.background) continue;
+    if (tracked.background && !tracked.backgroundUnconfirmed) continue;
     draft ??= new Map(current());
-    draft.set(backgroundedID, { ...tracked, background: true });
+    const { backgroundUnconfirmed: _unconfirmed, ...shell } = tracked;
+    draft.set(backgroundedID, { ...shell, background: true });
   }
   if (draft) publish(draft, ended.length > 0 ? withEnded(useBackgroundShellsStore.getState().ended, ended) : null);
   for (const [shellID, outcome] of settled) settleWaiters.get(shellID)?.resolve(outcome);
@@ -212,8 +216,12 @@ export const replaceDirectoryShells = (rawDirectory: string, shells: readonly Ru
   }
   for (const listedShell of shells) {
     if (touchedSince(listedShell.id, since)) continue;
-    const shell: TrackedShell = { ...listedShell, directory, background: state.byId.get(listedShell.id)?.background ?? true };
-    if (sameShell(state.byId.get(shell.id), shell)) continue;
+    const tracked = state.byId.get(listedShell.id);
+    const shell: TrackedShell = {
+      ...listedShell, directory, background: tracked?.background ?? true,
+    };
+    if (tracked?.backgroundUnconfirmed || (!tracked && !settledInBackground.has(listedShell.id))) shell.backgroundUnconfirmed = true;
+    if (sameShell(tracked, shell)) continue;
     draft ??= new Map(state.byId);
     draft.set(shell.id, shell);
   }

@@ -4,6 +4,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 
 import { useUIStore } from '@/stores/useUIStore';
+import { useBackgroundShellsStore, type TrackedShell } from '@/sync/background-shells';
+import { useExtensionWaitsStore, type ExtensionWait } from '@/sync/extension-waits';
 
 import { useForkHomeStore } from './home';
 import { useInboxFrameChannel } from './inboxFrameChannel';
@@ -62,6 +64,7 @@ const ALL_REQUESTS: Posted[] = [
   { action: 'home-settings', payload: { set: { escapeGoesHome: false, openAtLaunch: false } } },
   { action: 'page-status', payload: { text: 'Taken', attention: true } },
   { action: 'page-events', payload: { events: ['new-list'] } },
+  { action: 'background-activity' },
   { action: 'open-draft', payload: { projectId: 'p1', worktree: true } },
   { action: 'list-skills', payload: { directory: '/work/a', text: '$writer' } },
 ];
@@ -206,6 +209,39 @@ describe('Inbox frames', () => {
     await send(transcriptFake, { channel: INBOX_FRAME_CHANNEL, v: 2, id: 'p2', action: 'hello' });
     expect(posts.get(transcriptFake)).toEqual([]);
   });
+
+  for (const device of ['desktop', 'phone'] as const) {
+    test(`shares only active shells and armed script counts with the Inbox frame that asks (${device})`, async () => {
+      const shell = (id: string, sessionID: string, background: boolean): TrackedShell => ({
+        id, sessionID, directory: '/work/example', command: 'example-command', file: '/work/example/output', startedAt: 1, background,
+      });
+      const foreground = shell('shell-c', 'ses_b', false);
+      const active = [shell('shell-a', 'ses_a', true), shell('shell-b', 'ses_a', true), foreground];
+      const script: ExtensionWait = {
+        waitId: 'watch-a', sessionID: 'ses_a', directory: '/work/example', source: 'script',
+        extension: 'OpenChamber', title: 'Script', label: null, args: { code: 'example script', minutes: 30 }, startedAt: 1, status: 'waiting',
+      };
+      const timer: ExtensionWait = { ...script, waitId: 'timer-a', sessionID: 'ses_b', source: 'timer' };
+      try {
+        await render(<Channel pane={{ current: sidebarPane }} device={device} />);
+        await act(async () => {
+          useBackgroundShellsStore.setState({ byId: new Map(active.map((entry) => [entry.id, entry])) });
+          useExtensionWaitsStore.setState({ bySession: new Map([['ses_a', [script]], ['ses_b', [timer]]]) });
+        });
+        await send(sidebarFrame, { channel: INBOX_FRAME_CHANNEL, v: 2, id: 'background', action: 'background-activity' });
+        const snapshots = () => posts.get(sidebarFrame)?.filter((message) => message.event === 'background-activity');
+        expect(snapshots()).toEqual([{ channel: INBOX_FRAME_CHANNEL, v: 2, event: 'background-activity', payload: [['ses_a', 2, 0, 1]] }]);
+        expect(posts.get(home)).toEqual([]);
+        await act(async () => useBackgroundShellsStore.setState({ byId: new Map([[foreground.id, foreground]]) }));
+        await act(async () => useExtensionWaitsStore.setState({ bySession: new Map([['ses_a', [{ ...script, status: 'waking' }]], ['ses_b', [timer]]]) }));
+        expect(snapshots()?.map((message) => message.payload)).toEqual([[['ses_a', 2, 0, 1]], [['ses_a', 0, 0, 1]], []]);
+        expect(posts.get(home)).toEqual([]);
+      } finally {
+        useBackgroundShellsStore.setState({ byId: new Map() });
+        useExtensionWaitsStore.setState({ bySession: new Map() });
+      }
+    });
+  }
 
 
   test('a pending new-thread event goes to the sidebar pane\'s hello only', async () => {

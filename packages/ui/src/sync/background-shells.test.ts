@@ -244,11 +244,15 @@ describe('background or waited for', () => {
     expect(isBackground('sh_1')).toBe(true);
   });
 
-  test('a command first seen in a list counts as background; a known one keeps what its events said', () => {
+  test('the native strip can show list-only commands, but only tool events confirm they moved to the background', () => {
     applyBackgroundShellEvents('/repo', [started(shell('sh_waited'))]);
     replaceDirectoryShells('/repo', [shell('sh_waited'), shell('sh_listed')], backgroundShellRevision());
     expect(isBackground('sh_listed')).toBe(true);
     expect(isBackground('sh_waited')).toBe(false);
+    expect(useBackgroundShellsStore.getState().byId.get('sh_listed')?.backgroundUnconfirmed).toBe(true);
+    applyBackgroundShellEvents('/repo', [settledInBackground('sh_listed')]);
+    expect(useBackgroundShellsStore.getState().byId.get('sh_listed')).toMatchObject({ background: true });
+    expect(useBackgroundShellsStore.getState().byId.get('sh_listed')?.backgroundUnconfirmed).toBeUndefined();
   });
 });
 
