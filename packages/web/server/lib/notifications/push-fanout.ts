@@ -2,11 +2,12 @@ import { isEnterpriseMode } from '../enterprise-mode.js';
 import { genericNotificationTitle, truncateNotificationText } from './message.js';
 import { hasErrorMessage } from './inputs.js';
 import type { JsonValue } from './contracts.js';
-import type { createApnsRuntime } from './apns-runtime.js';
+import type { ApnsPayload } from './apns-runtime.js';
 import type { ExtensionNotificationDelivery } from './extension-channels.js';
 import type { createPushRuntime } from './push-runtime.js';
 import type { createPushTags, PushClaim } from './push-tags.js';
 import type { PushContent } from './push-seal.js'; import { sendsWhileDesktopVisibleFork } from './apns-while-visible.fork.js';
+import type { ApnsSendOptionsFork } from './apns-split.fork.js';
 
 export type NotificationKind = ExtensionNotificationDelivery['notification']['kind'];
 export type PushOptions = Parameters<ReturnType<typeof createPushRuntime>['sendPushToAllUiSessions']>[1];
@@ -58,7 +59,7 @@ interface PushFanoutDependencies {
   pushTags: ReturnType<typeof createPushTags>;
   isAnyInteractiveClientVisible?: (() => boolean) | undefined;
   sendPushToAllUiSessions?: ((payload: TriggerPushPayload, options: PushOptions) => PromiseLike<void> | void) | undefined;
-  sendApnsToAllUiSessions?: ReturnType<typeof createApnsRuntime>['sendApnsToAllUiSessions'] | undefined;
+  sendApnsToAllUiSessions?: ((payload: ApnsPayload, options: ApnsSendOptionsFork) => Promise<void>) | undefined;
 }
 
 type FanoutPayload = TriggerPushPayload & { phoneBody: string; item?: PushItemTarget | undefined; scenarioTitle?: string | undefined };
@@ -73,7 +74,7 @@ const sealedContentOf = (payload: FanoutPayload, title: string): PushContent => 
 export const createPushFanout = ({
   pushTags, isAnyInteractiveClientVisible, sendPushToAllUiSessions, sendApnsToAllUiSessions,
 }: PushFanoutDependencies) => {
-  const toApnsGenericPayload = (payload: FanoutPayload & { nid: JsonValue | undefined }, genericTitle: string) => {
+  const toApnsGenericPayload = (payload: FanoutPayload & { nid: JsonValue | undefined }, genericTitle: string, officialPhoneOnly: boolean) => {
     const data = payload.data;
     const name = data.sessionName?.trim() ?? '';
     const knownSessionName = payload.scenarioTitle ? truncateNotificationText(name, 120) : name;
@@ -83,7 +84,7 @@ export const createPushFanout = ({
       title: genericTitle,
       body: isEnterpriseMode() ? '' : sessionName,
       sealed: phoneBody && !isEnterpriseMode() ? sealedContentOf(payload, knownSessionName || genericTitle) : undefined,
-      badge: pushTags.countBadge(payload.tag),
+      badge: pushTags.countBadge(payload.tag, officialPhoneOnly),
       tag: payload?.tag,
       data: {
         sessionId: data.sessionId,
@@ -101,7 +102,7 @@ export const createPushFanout = ({
     return { ...payload, title: genericTitle, body: '', data: rest };
   };
 
-  return ({ phoneBody, scenarioTitle, claim, ...pushPayload }: FanoutPayload & { claim?: PushClaim | undefined }, options: PushOptions) => {
+  return ({ phoneBody, scenarioTitle, claim, ...pushPayload }: FanoutPayload & { claim?: PushClaim | undefined }, { officialPhoneOnly = false, ...options }: PushOptions & ApnsSendOptionsFork) => {
     const tag = pushPayload.tag ?? '';
     if (claim && !pushTags.isCurrent(tag, claim)) return Promise.resolve();
     const interactiveVisible = isAnyInteractiveClientVisible?.() === true;
@@ -109,15 +110,20 @@ export const createPushFanout = ({
     const payload = clear.length > 0 ? { ...pushPayload, clear } : pushPayload;
     const genericTitle = scenarioTitle ?? genericNotificationTitle(payload.data.type);
     if (claim) pushTags.recordDelivery(claim, !interactiveVisible);
+    const sendToPhone = () => {
+      if (!sendApnsToAllUiSessions) return Promise.resolve();
+      const native = toApnsGenericPayload({ ...payload, phoneBody, scenarioTitle, nid: claim?.nid ?? payload.data.nid }, genericTitle, officialPhoneOnly);
+      return Promise.resolve(sendApnsToAllUiSessions(native, { officialPhoneOnly, forkBadge: pushTags.countForkBadge() })).catch((error) => {
+        console.warn('[APNs] fanout failed:', (hasErrorMessage(error) ? error.message : undefined) ?? error);
+      });
+    };
     return Promise.all([
-      Promise.resolve(sendPushToAllUiSessions?.(toWebPushPayload(claim ? { ...payload, data: { ...payload.data, nid: claim.nid } } : payload, genericTitle), options)).catch((error) => {
+      officialPhoneOnly ? undefined : Promise.resolve(sendPushToAllUiSessions?.(toWebPushPayload(claim ? { ...payload, data: { ...payload.data, nid: claim.nid } } : payload, genericTitle), options)).catch((error) => {
         console.warn('[Push] web-push fanout failed:', (hasErrorMessage(error) ? error.message : undefined) ?? error);
       }),
-      interactiveVisible && !sendsWhileDesktopVisibleFork(pushTags, tag, claim?.nid ?? payload.data.nid)
+      interactiveVisible && (officialPhoneOnly || !sendsWhileDesktopVisibleFork(pushTags, tag, claim?.nid ?? payload.data.nid))
         ? Promise.resolve()
-        : Promise.resolve(sendApnsToAllUiSessions?.(toApnsGenericPayload({ ...payload, phoneBody, scenarioTitle, nid: claim?.nid ?? payload.data.nid }, genericTitle), options)).catch((error) => {
-            console.warn('[APNs] fanout failed:', (hasErrorMessage(error) ? error.message : undefined) ?? error);
-          }),
+        : sendToPhone(),
     ]);
   };
 };
