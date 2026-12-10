@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApnsRuntime } from './apns-runtime.js';
 import { createApnsSplitFork } from './apns-split.fork.js';
+import { createNotificationTriggerRuntime } from './runtime.js';
+import { translateWireEvent } from '../event-stream/translate-v2.js';
 import { openPushContent } from './push-seal.js';
 import { registerNotificationRoutes } from './routes.js';
 import { sessionKeyFor } from './session-key.js';
@@ -121,6 +123,100 @@ afterEach(() => {
 });
 
 describe('apns split between the relay and the fork app', () => {
+  it('alerts Inbox for the parent and actionable worker asks, and leaves worker outcomes on the official route', async () => {
+    const apple = makeFakeApple();
+    const split = makeSplit(apple.http2);
+    await split.addOrUpdateApnsToken('fork', 'tokenFork', undefined, 'ios', 'sandbox', undefined, FORK_TOPIC);
+    await split.addOrUpdateApnsToken('official', 'tokenOfficial', undefined, 'ios', 'production');
+    const worker = { id: 'ses_operator', metadata: { openchamber: { kind: 'operator-child', parentID: 'ses_parent' } } };
+    fetchMock.mockImplementation(async (input) => {
+      switch (new URL(String(input)).pathname) {
+        case '/api/session/ses_operator': return jsonResponse({ data: worker });
+        case '/api/session/ses_parent': return jsonResponse({ data: { id: 'ses_parent' } });
+        case '/api/session/active': return jsonResponse({ data: {} });
+        default: return jsonResponse({ ok: true, results: [] });
+      }
+    });
+    const desktop = vi.fn(() => true);
+    const ui = vi.fn();
+    const web = vi.fn();
+    const channel = vi.fn();
+    const clearRequests = [];
+    let notifyOnSubtasks = true;
+    const runtime = createNotificationTriggerRuntime({
+      readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnSubtasks }),
+      prepareNotificationLastMessage: async ({ message }) => message,
+      buildTemplateVariables: async () => ({}),
+      extractLastMessageText: () => 'Reply',
+      fetchLastAssistantMessageText: async () => '',
+      resolveNotificationTemplate: () => '',
+      shouldApplyResolvedTemplateMessage: () => false,
+      emitDesktopNotification: desktop,
+      broadcastUiNotification: ui,
+      sendPushToAllUiSessions: web,
+      deliverToExtensionChannels: channel,
+      sendApnsToAllUiSessions: split.sendApnsToAllUiSessions,
+      clearApnsNotifications: (request) => {
+        const cleared = split.clearApnsNotifications(request);
+        clearRequests.push(cleared);
+        return cleared;
+      },
+      buildOpenCodeUrl: (fetchPath) => `http://opencode.test${fetchPath}`,
+      getOpenCodeAuthHeaders: () => ({}),
+    });
+    const dispatch = async (type, sessionID, extra) => {
+      for (const event of translateWireEvent({ type, id: 'ev_1', created: Date.now(), data: { sessionID, ...extra } })) {
+        await runtime.maybeSendPushForTrigger(event);
+      }
+    };
+    await dispatch('session.created', 'ses_subagent', { parentID: 'ses_parent', location: { directory: '/repo' } });
+    await dispatch('session.execution.succeeded', 'ses_subagent');
+    notifyOnSubtasks = false;
+    await dispatch('session.execution.succeeded', 'ses_operator');
+    await dispatch('session.execution.failed', 'ses_operator', { error: { type: 'aborted', message: 'Exhausted' } });
+    await dispatch('session.execution.interrupted', 'ses_subagent', { reason: 'user' });
+    await dispatch('session.execution.succeeded', 'ses_parent');
+    await dispatch('session.execution.failed', 'ses_parent', { error: { message: 'Provider failed' } });
+    await runtime.maybeSendPushForTrigger({ type: 'openchamber:page-waiting', properties: { sessionID: worker.id, page: { id: 'page_1', title: 'Choose a plan' } } });
+
+    await vi.waitFor(() => expect(apple.requests.some(({ body }) => JSON.parse(body).tag === `question-${worker.id}`)).toBe(true));
+    const inboxTags = ['ready-ses_parent', 'error-ses_parent', 'question-ses_operator'];
+    expect(desktop.mock.calls.map(([payload]) => payload.tag)).toEqual(inboxTags);
+    expect(ui.mock.calls.map(([payload]) => payload.tag)).toEqual(inboxTags);
+    expect(web.mock.calls.map(([payload]) => payload.tag)).toEqual(inboxTags);
+    expect(channel.mock.calls.map(([{ notification }]) => notification.tag)).toEqual(inboxTags);
+    const forkPayloads = apple.requests.map(({ body }) => JSON.parse(body));
+    expect(forkPayloads.map(({ tag }) => tag)).toEqual(inboxTags);
+    expect(forkPayloads.map(({ aps }) => aps.badge)).toEqual([1, 2, 3]);
+    expect(forkPayloads[2].sessionId).toBe(worker.id);
+    expect(relayCalls('send').map(({ data }) => data.tag)).toEqual([
+      'ready-ses_subagent', 'error-ses_operator', ...inboxTags,
+    ]);
+    expect(relayCalls('send').map(({ badge }) => badge)).toEqual([1, 2, 3, 4, 5]);
+
+    await runtime.clearSessionPushNotifications('ses_subagent');
+    await Promise.all(clearRequests);
+    expect(relayCalls('clear').at(-1).badge).toBe(4);
+    expect(JSON.parse(apple.requests.at(-1).body).badge).toBe(3);
+
+    const questionTag = 'question-ses_subagent';
+    const permissionTag = 'permission-ses_operator';
+    await runtime.maybeSendPushForTrigger({ type: 'form.created', properties: { sessionID: 'ses_subagent', form: { id: 'form_1', title: 'Choose a label' } } });
+    await runtime.maybeSendPushForTrigger({ type: 'permission.asked', properties: { sessionID: worker.id, id: 'perm_1', action: 'edit' } });
+    await vi.waitFor(() => {
+      expect(apple.requests.slice(-2).map(({ body }) => JSON.parse(body))).toEqual(expect.arrayContaining([
+        expect.objectContaining({ tag: questionTag, sessionId: 'ses_subagent' }),
+        expect.objectContaining({ tag: permissionTag, sessionId: worker.id }),
+      ]));
+    });
+    expect(web.mock.calls.slice(-2).map(([{ data }]) => data.url).sort()).toEqual(['/?session=ses_operator', '/?session=ses_subagent']);
+
+    delete worker.metadata;
+    await dispatch('session.execution.succeeded', worker.id);
+    expect(desktop.mock.calls.at(-1)[0].tag).toBe('ready-ses_operator');
+    expect(JSON.parse(apple.requests.at(-1).body).tag).toBe('ready-ses_operator');
+  });
+
   it('keeps a registration without topic or with the official topic on the relay, as upstream does', async () => {
     const apple = makeFakeApple();
     const split = makeSplit(apple.http2);

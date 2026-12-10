@@ -68,7 +68,7 @@ mode lives in its OpenCode session metadata (`../permission-auto-accept/`).
 - Owns:
   - completion/error/question/permission trigger routing (a page an agent shows that waits for the user's answer, `openchamber:page-waiting` from this server, notifies exactly like a form, with the page title as the ask); permission suppression consults the authoritative permission-auto-accept runtime
   - an interrupted step marked `aborted` after Stop, steering, or question dismissal emits no external error notification. Terminal execution failures through `session.error` still notify, including exhausted auto-resume attempts with error type `aborted`. In-app `SessionErrorNotice` diagnostics and VS Code's separate notification path are unchanged.
-  - session parent cache for subtask suppression
+   - session lineage for fork worker alert suppression. Native parent links are cached per OpenCode source and session; mutable operator and workflow links use current session records. See `FORK.md` for delivery scope and missing-lineage behavior.
   - no ready notification on a `session.idle` while a subagent of that session is still running (a background-subagent pause; OpenCode runs the parent again with the result and its next idle announces). On OpenCode 2.2.6+ the check also reads the job list, which covers nested subagents and background images; background shells do not hold the notification, since a dev server never ends. Running direct child sessions are asked for in any case: OpenChamber's own child sessions (workflow agents) are no OpenCode jobs, an older OpenCode has no job list, and a space reaches only session routes. The check comes from `../opencode/session-activity.js`; when it cannot be made, the idle announces as before
   - an MCP elicitation form (session id `global`, owned by no session) notifies without a session: no session title lookup, and the deep link opens the app
   - template resolution and fallback behavior: an empty field in `settings.notificationTemplates` resolves to the default for `settings.locale` (`template-locales.js`), so notification text follows the interface language unless the user wrote their own
@@ -352,6 +352,13 @@ Push registrations can outlive their UI sessions. Their grouping key only needs 
 ### Why badges count tags and not unread sessions
 
 Each tag identifies a banner, and one session can have several banners. The absolute badge counts pushed tags since user engagement; unread state arrives separately and can race the push trigger or remain viewed on a backgrounded client. A suppressed native push leaves the badge and the phone's previous tag state unchanged.
+
+The fork's phone excludes official-only worker tags from its badge. Both phones still get clearing entries so a previously delivered worker banner can be dismissed.
+
+### Why the notification cache skips metadata-only parent links
+
+The creation event also projects those links into `parentID`. A live record
+is needed because Take over can unlink an operator child from its parent.
 
 ### Why mobile push reads interactive-client presence and not phone visibility
 

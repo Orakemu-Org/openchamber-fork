@@ -9,14 +9,22 @@ import type { JsonValue } from './contracts.js';
 type ApnsRuntime = ReturnType<typeof createApnsRuntime>;
 type ApnsDependencies = Parameters<typeof createApnsRuntime>[0];
 type DirectConfig = NonNullable<Awaited<ReturnType<ApnsRuntime['resolveApnsConfig']>>>;
-type ApnsSplitRuntime = Omit<ApnsRuntime, 'addOrUpdateApnsToken'> & {
+type ApnsSplitRuntime = Omit<ApnsRuntime, 'addOrUpdateApnsToken' | 'sendApnsToAllUiSessions' | 'clearApnsNotifications'> & {
   addOrUpdateApnsToken: (
     uiSessionToken: string, deviceToken: string, userAgent?: string, platform?: string, environment?: string, pushKey?: JsonValue, topic?: JsonValue,
   ) => Promise<void>;
+  sendApnsToAllUiSessions: (payload?: ApnsPayload, options?: ApnsSendOptionsFork) => Promise<void>;
+  clearApnsNotifications: (request?: ApnsClearRequest & ForkOnlyFlag) => Promise<void>;
 };
 
 export interface ForkOnlyFlag {
   forkOnlyFork?: boolean;
+  forkBadge?: number;
+}
+
+export interface ApnsSendOptionsFork {
+  officialPhoneOnly?: boolean | undefined;
+  forkBadge?: number;
 }
 
 const CONFIG_PATH_ENV = 'OPENCHAMBER_INBOX_APNS_CONFIG';
@@ -125,20 +133,21 @@ export const createApnsSplitFork = (createRuntime: typeof createApnsRuntime, dep
     await Promise.all([upstream.removeApnsDevicesOfSessions(sessionKeys, keep), fork.removeApnsDevicesOfSessions(sessionKeys, keep)]);
   };
 
-  const sendApnsToAllUiSessions = async (payload: ApnsPayload = {}, options = {}) => {
+  const sendApnsToAllUiSessions = async (payload: ApnsPayload = {}, { officialPhoneOnly, forkBadge }: ApnsSendOptionsFork = {}) => {
     const forkOnly = takeVisibleTimeSend();
-    const forkOn = (await readConfig()) !== null;
+    const forkOn = !officialPhoneOnly && (await readConfig()) !== null;
     await Promise.all([
-      forkOnly ? undefined : upstream.sendApnsToAllUiSessions(payload, options),
-      forkOn ? fork.sendApnsToAllUiSessions(payload, options) : undefined,
+      forkOnly ? undefined : upstream.sendApnsToAllUiSessions(payload),
+      forkOn ? fork.sendApnsToAllUiSessions({ ...payload, badge: forkBadge ?? payload.badge }) : undefined,
     ]);
   };
 
   const clearApnsNotifications = async (request: ApnsClearRequest & ForkOnlyFlag = {}) => {
+    const { forkOnlyFork, forkBadge, ...payload } = request;
     const forkOn = (await readConfig()) !== null;
     await Promise.all([
-      request.forkOnlyFork ? undefined : upstream.clearApnsNotifications(request),
-      forkOn ? fork.clearApnsNotifications(request) : undefined,
+      forkOnlyFork ? undefined : upstream.clearApnsNotifications(payload),
+      forkOn ? fork.clearApnsNotifications({ ...payload, badge: forkBadge ?? payload.badge }) : undefined,
     ]);
   };
 

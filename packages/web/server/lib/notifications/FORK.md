@@ -393,3 +393,32 @@ behaviour the fork changed on purpose. The test setup writes the setting off in
 each test file's own data folder, so upstream's tests check upstream's
 behaviour, and `subagent-ready.fork.test.js` checks the default, on and off
 with its own files.
+
+# Fork: worker outcomes stay with their parent
+
+Worker completions and failures are quiet on the fork's desktop, browser,
+extension notification channels and iPhone. The server checks the triggering
+session's lineage, including OpenCode subagents and OpenChamber operator or
+workflow children. The parent still announces its own ready and error events.
+The existing "Notify when a turn ends while its sub-agents still run" switch
+continues to govern the parent's ready notice during background work.
+
+The existing subtask switch defaults to on. On the fork server it still
+governs worker completion alerts to the official phone. The official phone
+keeps its existing error behavior, presence rules and pairing route. If a
+lineage read fails, the fork preserves the existing fallback: a ready event
+with subtask notifications off stays quiet, and other outcomes may announce.
+
+### Why the APNs split keeps the official route
+
+The same server delivers to both phone apps. Worker outcomes the official
+route already allows go there alone. They count toward that phone's badge.
+Neither phone needs a new build.
+
+### Why a worker ask still links to the worker
+
+Questions, permissions and waiting pages keep their existing delivery and
+tap target. The parent chat cannot surface every worker ask: its question
+and permission display is directory-scoped, and it does not display a
+worker's waiting page. An ask already issued by the parent uses its own
+notification.

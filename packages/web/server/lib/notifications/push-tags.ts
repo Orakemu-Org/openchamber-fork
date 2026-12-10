@@ -1,6 +1,7 @@
-import type { createApnsRuntime } from './apns-runtime.js';
+import type { ApnsClearRequest } from './apns-runtime.js';
 import type { JsonValue } from './contracts.js';
 import { hasErrorMessage, isJsonObject, isNumber, isString } from './inputs.js'; import { settleWhileDesktopVisibleFork } from './apns-while-visible.fork.js';
+import type { ForkOnlyFlag } from './apns-split.fork.js';
 
 export interface PushClaim {
   sessionId: string;
@@ -48,12 +49,13 @@ const nativeIdOf = (claim: PushClaim) => claim.native ? claim.nativeNid ?? claim
 
 export const createPushTags = (
   store: PushTagsStore | null,
-  clearApnsNotifications: ReturnType<typeof createApnsRuntime>['clearApnsNotifications'] | null,
+  clearApnsNotifications: ((request: ApnsClearRequest & ForkOnlyFlag) => Promise<void>) | null,
 ) => {
   const open = new Map<JsonValue, PushClaim>();
   const recentlyCleared = new Map<JsonValue, JsonValue>();
   const claimedOver = new WeakMap<PushClaim, PushClaim | null>();
-  const pending = new Set<string>();
+  const pending = new Map<string, boolean>();
+  const countForkBadge = () => [...pending.values()].filter(Boolean).length;
   let lastNotificationId = 0;
 
   const nextNotificationId = () => {
@@ -206,9 +208,12 @@ export const createPushTags = (
     }
     if (!tags.length) return;
     trimRecentlyCleared();
-    persist(); settleWhileDesktopVisibleFork(open, tags, recentlyCleared, pending.size, clearApnsNotifications);
+    const forkBadge = countForkBadge();
+    persist(); settleWhileDesktopVisibleFork(open, tags, recentlyCleared, forkBadge, clearApnsNotifications);
     if (nativeEntries.length === 0 || !clearApnsNotifications) return;
-    Promise.resolve(clearApnsNotifications({ tags: nativeEntries, badge: pending.size })).catch((error) => {
+    const request: ApnsClearRequest & ForkOnlyFlag = { tags: nativeEntries, badge: pending.size };
+    if (forkBadge !== pending.size) request.forkBadge = forkBadge;
+    Promise.resolve(clearApnsNotifications(request)).catch((error) => {
       console.warn('[APNs] clearing failed:', hasErrorMessage(error) ? error.message : error);
     });
   };
@@ -226,8 +231,9 @@ export const createPushTags = (
       if (open.delete(tag)) persist();
     },
     clearPendingBadge: () => pending.clear(),
-    countBadge: (tag: string) => {
-      if (tag.length > 0) pending.add(tag);
+    countForkBadge,
+    countBadge: (tag: string, officialPhoneOnly = false) => {
+      if (tag.length > 0) pending.set(tag, pending.get(tag) === true || !officialPhoneOnly);
       return pending.size;
     },
     clearEntriesForPush: (tag: string, native: boolean) => {

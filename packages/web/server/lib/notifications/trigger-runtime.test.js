@@ -537,10 +537,10 @@ describe('phone text for permissions and questions', () => {
 });
 
 describe('subagent finish with subagent notifications off', () => {
-  const makeSubtaskRuntime = () => {
+  const makeSubtaskRuntime = (settings = { notifyOnSubtasks: false }) => {
     const emitDesktopNotification = vi.fn(() => true);
     const runtime = createNotificationTriggerRuntime({
-      readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnCompletion: true, notifyOnSubtasks: false }),
+      readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnCompletion: true, ...settings }),
       prepareNotificationLastMessage: async ({ message }) => message,
       buildTemplateVariables: async () => ({}),
       extractLastMessageText: () => 'done',
@@ -592,6 +592,18 @@ describe('subagent finish with subagent notifications off', () => {
     await runtime.maybeSendPushForTrigger(turnEnded('ses_child'));
     expect(emitDesktopNotification).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it('keeps the existing ready and error defaults when lineage cannot be read', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 503 })));
+    try {
+      const { runtime, emitDesktopNotification } = makeSubtaskRuntime({});
+      await runtime.maybeSendPushForTrigger(turnEnded('ses_unknown'));
+      await runtime.maybeSendPushForTrigger({ type: 'session.error', properties: { sessionID: 'ses_unknown' } });
+      expect(emitDesktopNotification.mock.calls.map(([payload]) => payload.kind)).toEqual(['ready', 'error']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

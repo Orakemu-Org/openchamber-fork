@@ -45,6 +45,7 @@ interface TriggerInfo extends NotificationTemplateInfo {
   sessionId?: JsonField;
   directory?: JsonField;
   parentID?: JsonField;
+  metadata?: JsonField;
   role?: JsonField;
   finish?: JsonField;
   error?: JsonField;
@@ -316,10 +317,8 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
   const sessionParentIdCache = new Map<string, { parentID: string | null; at: number }>();
   const SESSION_PARENT_CACHE_TTL_MS = 60 * 1000;
 
-  const getSessionParentCacheKey = (sessionId: string, directory: string | undefined, spaceId: string | null) => `${spaceId || ''}\0${directory || ''}\0${sessionId}`;
-
-  const getCachedSessionParentId = (sessionId: string, directory: string | undefined, spaceId: string | null) => {
-    const cacheKey = getSessionParentCacheKey(sessionId, directory, spaceId);
+  const sessionParentCacheKey = (sessionId: string, spaceId: string | null) => `${spaceId || ''}\0${sessionId}`;
+  const getCachedSessionParentId = (cacheKey: string) => {
     const entry = sessionParentIdCache.get(cacheKey);
     if (!entry) return undefined;
     if (Date.now() - entry.at > SESSION_PARENT_CACHE_TTL_MS) {
@@ -327,18 +326,6 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
       return undefined;
     }
     return entry.parentID;
-  };
-
-  const setCachedSessionParentId = (sessionId: string, directory: string | undefined, spaceId: string | null, parentID: string | null) => {
-    sessionParentIdCache.set(getSessionParentCacheKey(sessionId, directory, spaceId), { parentID: parentID ?? null, at: Date.now() });
-  };
-
-  const getParentIdFromPayload = (payload: NotificationTriggerEvent) => {
-    if (!isTriggerEvent(payload)) return undefined;
-    if (payload.type !== 'session.created' && payload.type !== 'session.updated') return undefined;
-    const parentID = payload.properties?.info?.parentID;
-    if (isString(parentID) && parentID.length > 0) return parentID;
-    return payload.type === 'session.created' ? null : undefined;
   };
 
   const ASSISTANT_STEP_CACHE_LIMIT = 500;
@@ -369,12 +356,15 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
   };
 
   const maybeCacheSessionParentFromPayload = (payload: NotificationTriggerEvent, spaceId: string | null) => {
+    if (payload.type !== 'session.created' && payload.type !== 'session.updated') return;
     const sessionId = extractSessionIdFromPayload(payload);
     if (!sessionId) return;
-    const directory = extractDirectoryFromPayload(payload);
-    const parentID = getParentIdFromPayload(payload);
+    const info = payload.properties?.info;
+    if (sessionParentId({ metadata: info?.metadata })) return;
+    const parentID = sessionParentId(info) ?? (payload.type === 'session.created' ? null : undefined);
     if (parentID === undefined) return;
-    setCachedSessionParentId(sessionId, directory, spaceId, parentID);
+    sessionParentIdCache.set(sessionParentCacheKey(sessionId, spaceId), { parentID, at: Date.now() });
+    keepNewest(sessionParentIdCache, OPEN_PUSH_TAGS_LIMIT);
   };
 
   const fetchSessionRecord = async (sessionId: string, directory: string | undefined, spaceId: string | null, signal = AbortSignal.timeout(2000)) => {
@@ -442,17 +432,17 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
   const fetchSessionParentId = async (sessionId: string, directory: string | undefined, spaceId: string | null = null) => {
     if (!sessionId) return undefined;
 
-    const cached = getCachedSessionParentId(sessionId, directory, spaceId);
+    const cacheKey = sessionParentCacheKey(sessionId, spaceId);
+    const cached = getCachedSessionParentId(cacheKey);
     if (cached !== undefined) return cached;
 
     const session = await fetchSessionRecord(sessionId, directory, spaceId);
-    if (!session) return undefined;
+    if (session?.id !== sessionId) return undefined;
     const parentID = sessionParentId(session);
-    setCachedSessionParentId(sessionId, directory, spaceId, parentID);
+    if (!sessionParentId({ metadata: session.metadata })) sessionParentIdCache.set(cacheKey, { parentID, at: Date.now() });
+    keepNewest(sessionParentIdCache, OPEN_PUSH_TAGS_LIMIT);
     return parentID;
   };
-
-
   const readFormAsk = (payload: NotificationTriggerEvent) => {
     const form = payload.properties?.form;
     const header = isString(form?.title) ? form.title.trim() : '';
@@ -619,21 +609,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         payload = { ...payload, properties: { ...payload.properties, info } };
         const settings = await readSettingsFromDisk();
 
-        if (settings.notifyOnSubtasks === false) {
-          const parentIDFromPayload = getParentIdFromPayload(payload);
-          const parentID = parentIDFromPayload
-            ? parentIDFromPayload
-            : await fetchSessionParentId(sessionId, notificationDirectory, spaceId);
-
-          if (parentID !== null) {
-            return;
-          }
-        }
-
-        if (settings.notifyOnCompletion === false) {
-          return;
-        }
-
+        if (settings.notifyOnCompletion === false) return;
         if (await hasActiveSessionGoal(sessionId, spaceId)) {
           return;
         }
@@ -646,6 +622,9 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
           return;
         }
 
+        const parentID = await fetchSessionParentId(sessionId, notificationDirectory, spaceId);
+        if (settings.notifyOnSubtasks === false && parentID !== null) return;
+        const officialPhoneOnly = Boolean(parentID);
         const now = Date.now();
         const lastAt = lastReadyNotificationAt.get(sessionId) ?? 0;
         if (now - lastAt < PUSH_READY_COOLDOWN_MS) {
@@ -673,8 +652,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         try {
           const templates = settings.notificationTemplates;
           const defaults = defaultNotificationTemplates(localeOf(settings.locale));
-          const isSubtask = await fetchSessionParentId(sessionId, notificationDirectory, spaceId);
-          const usesSubtaskTemplate = Boolean(isSubtask) && settings.notifyOnSubtasks !== false;
+          const usesSubtaskTemplate = officialPhoneOnly;
           const completion = jsonField(templates, 'completion');
           const completionTemplate = withTemplateDefaults(
             templateOf(usesSubtaskTemplate ? (jsonField(templates, 'subtask') ?? completion) : completion),
@@ -706,7 +684,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         const replyTarget = await resolveReplyTarget(info, () => readTargetMetadata(sessionId, notificationDirectory, spaceId));
         if (!isClaimCurrent(readyTag, claim)) return;
 
-        if (settings.nativeNotificationsEnabled) {
+        if (settings.nativeNotificationsEnabled && !officialPhoneOnly) {
           const notificationPayload = {
             title,
             body,
@@ -735,9 +713,9 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
               type: 'ready',
             },
           },
-          { requireNoSse: true },
+          { requireNoSse: true, officialPhoneOnly },
         );
-        sendToChannels({ kind: 'ready', title, body, tag: `ready-${sessionId}`, sessionId, directory: notificationDirectory, sessionName }, settings);
+        if (!officialPhoneOnly) sendToChannels({ kind: 'ready', title, body, tag: readyTag, sessionId, directory: notificationDirectory, sessionName }, settings);
       }
 
       if (info?.role === 'assistant' && info?.finish === 'error' && sessionId) {
@@ -749,14 +727,10 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         if (settings.notifyOnError === false) return;
 
         const now = Date.now();
-        const lastAt = lastErrorNotificationAt.get(sessionId) ?? 0;
-        if (now - lastAt < PUSH_READY_COOLDOWN_MS) return;
+        if (now - (lastErrorNotificationAt.get(sessionId) ?? 0) < PUSH_READY_COOLDOWN_MS) return;
         lastErrorNotificationAt.set(sessionId, now);
-
-        if (settings.notificationMode !== 'always' && getIsWindowFocused?.()) {
-          return;
-        }
-
+        if (settings.notificationMode !== 'always' && getIsWindowFocused?.()) return;
+        const officialPhoneOnly = Boolean(await fetchSessionParentId(sessionId, notificationDirectory, spaceId));
         const errorTag = `error-${sessionId}`;
         const claim = await claimPushTag(errorTag, { sessionId, spaceId });
         if ((sessionClearedAt.get(sessionId) ?? 0) >= (payload.properties?.turnEndedAt ?? now)) {
@@ -799,7 +773,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         const replyTarget = await resolveReplyTarget(info, () => readTargetMetadata(sessionId, notificationDirectory, spaceId));
         if (!isClaimCurrent(errorTag, claim)) return;
 
-        if (settings.nativeNotificationsEnabled) {
+        if (settings.nativeNotificationsEnabled && !officialPhoneOnly) {
           const notificationPayload = {
             title,
             body,
@@ -828,9 +802,9 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
               type: 'error',
             },
           },
-          { requireNoSse: true },
+          { requireNoSse: true, officialPhoneOnly },
         );
-        sendToChannels({ kind: 'error', title, body, tag: `error-${sessionId}`, sessionId, directory: notificationDirectory, sessionName }, settings);
+        if (!officialPhoneOnly) sendToChannels({ kind: 'error', title, body, tag: errorTag, sessionId, directory: notificationDirectory, sessionName }, settings);
       }
 
       return;
