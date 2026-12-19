@@ -1018,6 +1018,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': 'To koliduje z sekwencją używaną przez {action}. Wybierz inną kombinację.',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': 'Ta kombinacja jest już używana przez {action}.',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': 'Ta kombinacja koliduje z wbudowanym skrótem, którego nie można zastąpić.',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': 'Skrót {shortcut} jest zarezerwowany dla akcji „Oznacz jako obsłużone”.',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': 'To przypisanie używałoby skrótu {shortcut} do przejścia do poprzedniego agenta. Ten skrót jest zarezerwowany dla akcji „Oznacz jako obsłużone”.',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': 'Skróty menu wymagają klawisza modyfikującego oraz litery, cyfry lub standardowego klawisza.',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': 'Otwórz wybór projektu szkicu',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': 'Otwórz wybór worktree szkicu',

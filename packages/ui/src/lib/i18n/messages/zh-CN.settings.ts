@@ -1458,6 +1458,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': '这与 {action} 使用的序列冲突。请选择其他组合。',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': '此组合已被 {action} 使用。',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': '此组合与内置快捷键冲突，内置快捷键不能被替换。',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': '{shortcut} 是“标记为已处理”的专用快捷键。',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': '此绑定会使用 {shortcut} 切换到上一个智能体，但该快捷键专用于“标记为已处理”。',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': '菜单快捷键需要修饰键加字母、数字或标准按键。',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': '打开草稿项目选择器',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': '打开草稿工作树选择器',

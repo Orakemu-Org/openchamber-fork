@@ -10,6 +10,7 @@ export type ShortcutCombo = string;
 export type ShortcutConflict = 'exact' | 'prefix';
 
 export const UNASSIGNED_SHORTCUT: ShortcutCombo = '__unassigned__';
+export const MARK_HANDLED_SHORTCUT = 'mod+shift+d';
 
 interface ParsedShortcutChord {
   modifiers: Set<ShortcutModifier>;
@@ -26,6 +27,7 @@ const MODIFIER_KEY_MAP: Record<string, ShortcutModifier> = {
   alt: 'alt',
   option: 'alt',
   ctrl: 'ctrl',
+  control: 'ctrl',
   meta: 'mod',
   cmd: 'mod',
   command: 'mod',
@@ -306,7 +308,7 @@ export function resolveShortcutEventDigit(
 }
 
 export function eventMatchesShortcut(
-  event: KeyboardEvent | React.KeyboardEvent,
+  event: Pick<KeyboardEvent, 'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>,
   combo: ShortcutCombo,
 ): boolean {
   if (isUnassignedShortcut(combo)) return false;

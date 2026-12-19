@@ -1491,6 +1491,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': '{action} のシーケンスと競合しています。別の組み合わせを選択してください。',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': 'この組み合わせは {action} で使用されています。',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': 'この組み合わせは組み込みショートカットと競合しています。組み込みショートカットは置き換えられません。',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': '{shortcut} は「対応済みにする」専用のショートカットです。',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': 'この設定では {shortcut} で前のエージェントに切り替わりますが、このショートカットは「対応済みにする」専用です。',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': 'メニューのショートカットには、修飾キーと文字、数字、標準キーの組み合わせが必要です。',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': '下書きプロジェクト選択を開く',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': '下書きワークツリー選択を開く',

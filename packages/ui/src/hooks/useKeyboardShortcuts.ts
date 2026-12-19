@@ -24,7 +24,7 @@ import {
   eventMatchesShortcutPrefix,
   getEffectiveShortcutCombo,
   getEffectiveShortcutPrefix,
-  normalizeCombo,
+  getReverseCycleAgentShortcut,
   resolveShortcutEventDigit,
   resolveShortcutEventKey,
   ShortcutDispatcher,
@@ -266,7 +266,7 @@ export const useKeyboardShortcuts = () => {
         && Boolean(event.target.closest('[data-chat-input="true"]'));
       if (hasOverlay || !isChatInputTarget) return false;
       const combo = getEffectiveShortcutCombo('cycle_agent', state.shortcutOverrides);
-      const backward = combo && !combo.includes('shift') ? normalizeCombo(`shift+${combo}`) : '';
+      const backward = getReverseCycleAgentShortcut(combo);
       const direction = backward && eventMatchesShortcut(event, backward) ? -1 : 1;
       const config = useConfigStore.getState();
       const sessionId = useSessionUIStore.getState().currentSessionId;
@@ -481,7 +481,7 @@ export const useKeyboardShortcuts = () => {
       if (event.key === 'Escape' || isTerminalEventTarget(event.target)) return;
       if (shortcutRegistry.isSuspended() || hasActiveSelectionToolbar()) return;
       const combo = getEffectiveShortcutCombo('cycle_agent', useUIStore.getState().shortcutOverrides);
-      const backward = combo && !combo.includes('shift') ? normalizeCombo(`shift+${combo}`) : '';
+      const backward = getReverseCycleAgentShortcut(combo);
       if (backward && eventMatchesShortcut(event, backward)) {
         if (invokeRegistered('cycle_agent', event)) event.preventDefault();
         return;

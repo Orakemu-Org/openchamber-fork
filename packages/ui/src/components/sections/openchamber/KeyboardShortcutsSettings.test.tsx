@@ -175,6 +175,55 @@ test('text search does not match the unassigned marker', async () => {
   expect(visibleRows()).toEqual([]);
 });
 
+test('Memory Debug cannot take the reserved Mark handled key but can save another key', async () => {
+  const { shortcutOverrides } = useUIStore.getState();
+  Object.defineProperty(browser, '__OPENCHAMBER_ELECTRON__', { configurable: true, value: { runtime: 'electron' } });
+  try {
+    useUIStore.setState({ shortcutOverrides: {} });
+    await renderPage();
+    await openRecorder('toggle_memory_debug');
+    const recorder = document.querySelector<HTMLElement>('[role="dialog"] [tabindex="0"]');
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+      .find((candidate) => candidate.textContent?.trim() === 'Confirm');
+    if (!recorder || !confirm) throw new Error('Shortcut recorder missing');
+    const record = (key: KeyOptions) => act(async () => {
+      recorder.dispatchEvent(new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true }));
+    });
+
+    await record({ ...letter('D'), ...mod, shiftKey: true });
+    expect(document.querySelector('[role="dialog"] [role="status"]')?.textContent).toContain('is reserved for Mark handled.');
+    expect(confirm.disabled).toBe(true);
+    await click(confirm);
+    expect(useUIStore.getState().shortcutOverrides.toggle_memory_debug).toBeUndefined();
+
+    await record({ key: 'F10', code: 'F10', ...mod });
+    expect(confirm.disabled).toBe(false);
+    await click(confirm);
+    expect(useUIStore.getState().shortcutOverrides.toggle_memory_debug).toBe('mod+f10');
+  } finally {
+    Reflect.deleteProperty(browser, '__OPENCHAMBER_ELECTRON__');
+    await act(async () => useUIStore.setState({ shortcutOverrides }));
+  }
+});
+
+test('Cycle Agent reports when its derived reverse would take Mark handled', async () => {
+  const { shortcutOverrides } = useUIStore.getState();
+  await renderPage();
+  await openRecorder('cycle_agent');
+  const recorder = document.querySelector<HTMLElement>('[role="dialog"] [tabindex="0"]');
+  const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+    .find((candidate) => candidate.textContent?.trim() === 'Confirm');
+  if (!recorder || !confirm) throw new Error('Shortcut recorder missing');
+  await act(async () => {
+    recorder.dispatchEvent(new KeyboardEvent('keydown', { ...letter('d'), ...mod, bubbles: true, cancelable: true }));
+  });
+  expect(document.querySelector('[role="dialog"] [role="status"]')?.textContent).toContain('to cycle agents backward');
+  expect(document.querySelector('[role="dialog"] [role="status"]')?.textContent).toContain('is reserved for Mark handled.');
+  expect(confirm.disabled).toBe(true);
+  await click(confirm);
+  expect(useUIStore.getState().shortcutOverrides).toEqual(shortcutOverrides);
+});
+
 test('disabling Overview closes its recorder without discarding its saved shortcut', async () => {
   const { overviewFeatureAvailable, shortcutOverrides, setOverviewFeatureAvailable } = useUIStore.getState();
   try {

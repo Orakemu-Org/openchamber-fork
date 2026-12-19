@@ -1490,6 +1490,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': 'This conflicts with the sequence used by {action}. Choose a different combination.',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': 'This combination is already used by {action}.',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': 'This combination conflicts with a built-in shortcut, which cannot be replaced.',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': '{shortcut} is reserved for Mark handled.',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': 'This binding would use {shortcut} to cycle agents backward. {shortcut} is reserved for Mark handled.',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': 'Menu shortcuts need a modifier key plus a letter, digit or standard key.',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': 'Open draft project picker',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': 'Open draft worktree picker',

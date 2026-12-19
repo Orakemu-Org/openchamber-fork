@@ -17,7 +17,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { shouldSubmitEnter } from '../../composer/keyboardPolicy';
 import { getDropdownNavigationKey } from '@/components/ui/dropdown-navigation';
 import { isIMECompositionEvent } from '@/lib/ime';
-import { eventMatchesShortcut, getEffectiveShortcutCombo, normalizeCombo } from '@/lib/shortcuts';
+import { eventMatchesShortcut, getEffectiveShortcutCombo, getReverseCycleAgentShortcut } from '@/lib/shortcuts';
 import { getMarkdownAutoPairEdit, getOrderedListContinuationEdit } from '../../composer/text'; import { leftToInboxFork } from '@/fork/composerLeft';
 
 type Dependencies = {
@@ -139,9 +139,7 @@ export function createComposerKeyHandler({
             return;
         }
 
-        const cycleAgentBackwardShortcut = cycleAgentShortcut && !cycleAgentShortcut.includes('shift')
-            ? normalizeCombo(`shift+${cycleAgentShortcut}`)
-            : '';
+        const cycleAgentBackwardShortcut = getReverseCycleAgentShortcut(cycleAgentShortcut);
         const cycleAgentDirection = cycleAgentBackwardShortcut && eventMatchesShortcut(e, cycleAgentBackwardShortcut)
             ? -1
             : eventMatchesShortcut(e, cycleAgentShortcut)

@@ -21,9 +21,11 @@ rebase onto a new release touches as few upstream lines as possible.
 - `forkShortcuts.ts`, `useForkShortcuts.ts`: the fork's keys and their window
   listener. `⌘.` (`mod+.`) focuses the Inbox, `⌘⇧.` (`mod+shift+.`) runs Next
   needs me, `⌃⌥F` switches between Sessions and Inbox, `⌃⌥S` and `⌃⌥E` snooze and
-  settle the open session's card, `⌘H` goes home, and `⌃⌥D` (Inbox 4.5) sends
+  settle the open session's card, `⌘H` goes home, and `⌘⇧D` sends
   `mark-handled { sessionId }` to a mounted Inbox frame (the visible one, else
   home's, else the sidebar pane's), with a toast when none is mounted.
+  The renderer and Electron ignore saved bindings that would take this chord,
+  including the renderer's held-modifier sequence form, without rewriting settings.
 - `inboxNumbers.ts`: `⌘1`…`⌘9` while an Inbox shows (Inbox 4.5). In the capture
   listener of `useForkShortcuts.ts`, the modifier pressed alone pushes
   `numbers { held: true }` to the visible Inbox frame (home's frame when home
@@ -54,7 +56,8 @@ rebase onto a new release touches as few upstream lines as possible.
 - `inboxFrameChannel.ts`: the private channel with the Inbox frame. Version 1
   is the two fire-and-forget messages `return-focus` and `switch-view`. Version
   2 has requests with ids and answers: `hello` (the version, the actions, a
-  kept event and `homeKey`, the home key the Inbox names on its Home button),
+  kept event, `homeKey` for the Home button and `handledKey` for the Mark handled
+  tooltip; the phone advertises neither key),
   `return-focus`, `switch-view`, `list-skills` (a project's skills,
   and the `$name` mentions in a text), `open-draft` (the app's own draft for a
   project, in its folder or a new worktree), `new-thread`, and (Inbox 4.4)

@@ -229,6 +229,7 @@ export const ShortcutRecordingDialog: React.FC<ShortcutRecordingDialogProps> = (
   const protectedConflict = conflicts.find((conflict) => (
     !conflict.action.customizable && conflict.kind !== 'contextual-prefix'
   ));
+  const reservedConflict = protectedConflict?.kind === 'reserved' ? protectedConflict : undefined;
   const customizableConflicts = conflicts.filter(isCustomizableConflict);
   const hiddenPrefixConflict = customizableConflicts.find((conflict) => conflict.kind === 'hidden-prefix');
   const exactConflict = customizableConflicts.find((conflict) => conflict.kind === 'exact');
@@ -323,7 +324,15 @@ export const ShortcutRecordingDialog: React.FC<ShortcutRecordingDialogProps> = (
           </div>
         </div>
 
-        {recording.settled && unsupportedMenuKey ? (
+        {reservedConflict ? (
+          <p className="typography-meta text-[var(--status-error)]" role="status">
+            {t(reservedConflict.derived === 'cycle-agent-reverse'
+              ? 'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved'
+              : 'settings.openchamber.keyboardShortcuts.error.markHandledReserved', {
+              shortcut: formatShortcutForDisplay(reservedConflict.action.defaultBinding),
+            })}
+          </p>
+        ) : recording.settled && unsupportedMenuKey ? (
           <p className="typography-meta text-[var(--status-error)]">
             {t('settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported')}
           </p>
@@ -348,7 +357,7 @@ export const ShortcutRecordingDialog: React.FC<ShortcutRecordingDialogProps> = (
             })}
           </p>
         ) : null}
-        {recording.settled && combo && isRiskyBrowserShortcut(combo) ? (
+        {recording.settled && combo && !reservedConflict && isRiskyBrowserShortcut(combo) ? (
           <p className="typography-meta text-[var(--status-warning)]">
             {t('settings.openchamber.keyboardShortcuts.warning.riskyBrowserShortcut')}
           </p>
@@ -361,7 +370,7 @@ export const ShortcutRecordingDialog: React.FC<ShortcutRecordingDialogProps> = (
           <Button
             type="button"
             size="sm"
-            disabled={!combo || (recording.settled && (Boolean(protectedConflict) || Boolean(prefixConflict) || unsupportedMenuKey))}
+            disabled={!combo || Boolean(reservedConflict) || (recording.settled && (Boolean(protectedConflict) || Boolean(prefixConflict) || unsupportedMenuKey))}
             onClick={confirm}
           >
             {t('settings.openchamber.keyboardShortcuts.actions.confirm')}

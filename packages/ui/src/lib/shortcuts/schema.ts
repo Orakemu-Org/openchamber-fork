@@ -1,9 +1,11 @@
 import { isDesktopShell } from '@/lib/desktop';
 import { isMacOS } from '@/lib/utils';
 import {
+  eventMatchesShortcut,
   getShortcutConflict,
   heldSequenceChord,
   isValidShortcutCombo,
+  MARK_HANDLED_SHORTCUT,
   normalizeCombo,
   parseShortcut,
   UNASSIGNED_SHORTCUT,
@@ -19,10 +21,11 @@ export type ShortcutActionId = ShortcutAction['id'];
 export type ShortcutCategory = ShortcutAction['category'];
 export type CustomizableShortcutAction = Extract<ShortcutAction, { customizable: true }>;
 export type ShortcutBindingConflictKind = ShortcutConflict | 'contextual-prefix' | 'hidden-prefix';
+const markHandled = { id: 'fork_mark_handled', customizable: false, defaultBinding: MARK_HANDLED_SHORTCUT } as const;
 export type ShortcutBindingConflict = {
   action: ShortcutAction;
   kind: ShortcutBindingConflictKind;
-};
+} | { action: typeof markHandled; kind: 'reserved'; derived?: 'cycle-agent-reverse' };
 
 export function getShortcutAction(id: string): ShortcutAction | undefined {
   return SHORTCUT_SCHEMA.find((action) => action.id === id);
@@ -75,10 +78,39 @@ export function getEffectiveShortcutCombo(
   if (typeof override === 'string') {
     const normalized = normalizeCombo(override);
     if (normalized === UNASSIGNED_SHORTCUT) return '';
-    if (isValidShortcutCombo(normalized)) return normalized;
+    if (isValidShortcutCombo(normalized) && !usesMarkHandledShortcut(normalized, action)) return normalized;
   }
 
   return defaultBinding;
+}
+
+function usesMarkHandledShortcut(binding: ShortcutCombo, action?: ShortcutAction): boolean {
+  const [leader, second] = binding.split(' ');
+  const chords = second === undefined ? [leader] : [leader, second, heldSequenceChord(leader, second)];
+  const mac = isMacOS();
+  const native = action && ('nativeMenu' in action || action.category === 'desktop');
+  return chords.some((combo) => {
+    if (!combo?.endsWith('+d')) return false;
+    const press = { key: 'D', code: 'KeyD', shiftKey: true, altKey: false };
+    if (eventMatchesShortcut({ ...press, metaKey: mac, ctrlKey: !mac }, combo)) return true;
+    if (mac && !isDesktopShell() && (eventMatchesShortcut({ ...press, metaKey: false, ctrlKey: true }, combo)
+      || eventMatchesShortcut({ ...press, metaKey: true, ctrlKey: true }, combo))) return true;
+    if (!native || !mac) return false;
+    const modifiers = parseShortcut(combo)?.chords[0]?.modifiers;
+    return Boolean(modifiers?.has('shift') && modifiers.has('super') && !modifiers.has('ctrl') && !modifiers.has('alt'));
+  });
+}
+
+function deriveReverseCycleAgentShortcut(forward: ShortcutCombo): ShortcutCombo {
+  const chords = parseShortcut(forward)?.chords;
+  return chords?.length === 1 && chords[0].key && !chords[0].modifiers.has('shift')
+    ? normalizeCombo(`shift+${forward}`)
+    : '';
+}
+
+export function getReverseCycleAgentShortcut(forward: ShortcutCombo): ShortcutCombo {
+  const reverse = deriveReverseCycleAgentShortcut(forward);
+  return usesMarkHandledShortcut(reverse) ? '' : reverse;
 }
 
 export function getEffectiveShortcutPrefix(
@@ -93,7 +125,7 @@ export function getEffectiveShortcutPrefix(
   if (typeof override === 'string' && override.trim() !== '') {
     const normalized = normalizeCombo(override);
     if (normalized === UNASSIGNED_SHORTCUT) return UNASSIGNED_SHORTCUT;
-    const chord = parseShortcut(normalized)?.chords[0];
+    const chord = usesMarkHandledShortcut(normalized, action) ? undefined : parseShortcut(normalized)?.chords[0];
     if (chord && (chord.modifiers.size > 0 || chord.key)) return normalized;
   }
 
@@ -133,6 +165,12 @@ export function getShortcutBindingConflicts(
   const conflicts: ShortcutBindingConflict[] = [];
   const action = getShortcutAction(actionId);
   if (!action) return conflicts;
+  if (usesMarkHandledShortcut(normalizeCombo(combo), action)) {
+    return [{ action: markHandled, kind: 'reserved' }];
+  }
+  if (actionId === 'cycle_agent' && usesMarkHandledShortcut(deriveReverseCycleAgentShortcut(combo))) {
+    return [{ action: markHandled, kind: 'reserved', derived: 'cycle-agent-reverse' }];
+  }
   for (const candidate of SHORTCUT_SCHEMA) {
     if (candidate.id === actionId || !isShortcutAvailableOnPlatform(candidate)) continue;
     const kind = getShortcutConflict(combo, getEffectiveShortcutBinding(candidate, overrides));

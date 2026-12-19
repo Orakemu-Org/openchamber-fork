@@ -2,6 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { menuAccelerator, normalizeMenuShortcuts } from './menu-shortcuts.mjs';
+import { convertShortcutComboToAccelerator } from './mini-chat-global-shortcut.mjs';
+
+test('Mark handled cannot be taken by a saved menu or global accelerator', () => {
+  assert.equal(menuAccelerator({}, 'toggle_memory_debug'), undefined);
+  assert.equal(menuAccelerator({ toggle_memory_debug: 'shift+mod+d' }, 'toggle_memory_debug'), undefined);
+  assert.equal(menuAccelerator({ zoom_out: 'mod+shift+d' }, 'zoom_out'), undefined);
+  assert.equal(menuAccelerator({ toggle_memory_debug: 'mod+alt+d' }, 'toggle_memory_debug'), 'CommandOrControl+Alt+D');
+  assert.equal(convertShortcutComboToAccelerator('cmd+shift+d', 'darwin'), null);
+  assert.equal(convertShortcutComboToAccelerator('ctrl+shift+d', 'darwin'), 'Control+Shift+D');
+  assert.equal(convertShortcutComboToAccelerator('ctrl+shift+d', 'linux'), null);
+  for (const platform of ['linux', 'win32']) {
+    assert.equal(convertShortcutComboToAccelerator('shift+mod+control+ctrl+d', platform), null);
+    assert.equal(convertShortcutComboToAccelerator('mod+ctrl+alt+shift+d', platform), 'CommandOrControl+Control+Alt+Shift+D');
+  }
+  for (const combo of ['mod+cmd+shift+d', 'mod+super+shift+d', 'command+meta+shift+d']) {
+    assert.equal(convertShortcutComboToAccelerator(combo, 'darwin'), null);
+    if (process.platform === 'darwin') assert.equal(menuAccelerator({ toggle_memory_debug: combo }, 'toggle_memory_debug'), undefined);
+  }
+  assert.equal(convertShortcutComboToAccelerator('mod+ctrl+shift+d', 'darwin'), 'CommandOrControl+Control+Shift+D');
+});
 
 test('default combos produce the same keys as the menu templates', () => {
   const shortcuts = {

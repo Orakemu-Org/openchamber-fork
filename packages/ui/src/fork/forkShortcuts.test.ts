@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { normalizeCombo, SHORTCUT_SCHEMA } from '@/lib/shortcuts';
+import { getEffectiveShortcutCombo, getNativeMenuShortcutCombos, getReverseCycleAgentShortcut, getShortcutBindingConflicts, normalizeCombo, SHORTCUT_SCHEMA } from '@/lib/shortcuts';
 
 import { FORK_SHORTCUTS, matchForkShortcut, matchTakenOverShortcut, TAKEN_OVER_SHORTCUTS } from './forkShortcuts';
 import { isModifierAlone, NUMBER_PREFIX, numberOf } from './inboxNumbers';
@@ -49,7 +49,63 @@ describe('fork shortcuts', () => {
     expect(matchForkShortcut(press({ key: 'ƒ', code: 'KeyF', ctrl: true, alt: true }))).toBe('toggle-view');
     expect(matchForkShortcut(press({ key: 'ß', code: 'KeyS', ctrl: true, alt: true }))).toBe('snooze-card');
     expect(matchForkShortcut(press({ key: '´', code: 'KeyE', ctrl: true, alt: true }))).toBe('settle-card');
-    expect(matchForkShortcut(press({ key: '∂', code: 'KeyD', ctrl: true, alt: true }))).toBe('mark-handled');
+  });
+
+  test('reserves mod+shift+d for Mark handled, including when a saved shortcut collides', () => {
+    const presses = [
+      press({ key: 'D', code: 'KeyD', ctrl: true, shift: true }),
+      press({ key: 'D', code: 'KeyD', meta: true, shift: true }),
+    ];
+    expect(presses.map(matchForkShortcut).filter(Boolean)).toEqual(['mark-handled']);
+    expect(presses.map(matchTakenOverShortcut)).toEqual([null, null]);
+    expect(matchForkShortcut(press({ key: '∂', code: 'KeyD', ctrl: true, alt: true }))).toBeNull();
+    expect(getNativeMenuShortcutCombos().toggle_memory_debug).toBe('');
+    expect(getNativeMenuShortcutCombos({ toggle_memory_debug: 'Shift+Cmd+D' }).toggle_memory_debug).toBe('');
+    expect(getNativeMenuShortcutCombos({ toggle_memory_debug: 'mod+alt+d' }).toggle_memory_debug).toBe('mod+alt+d');
+    for (const binding of ['mod+shift+d', 'mod+control+shift+d', 'mod+shift+d x', 'mod+k mod+shift+d', 'mod+ctrl+shift+k d']) {
+      expect(getEffectiveShortcutCombo('new_chat', { new_chat: binding })).toBe('mod+n');
+      expect(getShortcutBindingConflicts('new_chat', binding)).toMatchObject([{ kind: 'reserved' }]);
+    }
+  });
+
+  test('matches Command-Shift-D on macOS desktop and leaves Control-Shift-D available there', () => {
+    const globals = {
+      navigator: { userAgent: 'Macintosh' },
+      window: { __OPENCHAMBER_ELECTRON__: { runtime: 'electron' } },
+    };
+    const descriptors = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+    try {
+      for (const [key, value] of Object.entries(globals)) {
+        Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+      }
+      expect(matchForkShortcut(press({ key: 'D', code: 'KeyD', meta: true, shift: true }))).toBe('mark-handled');
+      expect(matchForkShortcut(press({ key: 'D', code: 'KeyD', ctrl: true, shift: true }))).toBeNull();
+      expect(getNativeMenuShortcutCombos({ toggle_memory_debug: 'ctrl+shift+d' }).toggle_memory_debug).toBe('ctrl+shift+d');
+      expect(getShortcutBindingConflicts('toggle_memory_debug', 'ctrl+shift+d')).toEqual([]);
+      expect(getEffectiveShortcutCombo('cycle_agent', { cycle_agent: 'cmd+d' })).toBe('mod+d');
+      expect(getReverseCycleAgentShortcut('mod+d')).toBe('');
+      expect(getReverseCycleAgentShortcut('ctrl+d')).toBe('ctrl+shift+d');
+      expect(getShortcutBindingConflicts('cycle_agent', 'cmd+d')).toMatchObject([{ kind: 'reserved', derived: 'cycle-agent-reverse' }]);
+      for (const binding of ['mod+cmd+shift+d', 'super+shift+d', 'mod+super+shift+d']) {
+        expect(getNativeMenuShortcutCombos({ toggle_memory_debug: binding }).toggle_memory_debug).toBe('');
+        expect(getShortcutBindingConflicts('toggle_memory_debug', binding)).toMatchObject([{ kind: 'reserved' }]);
+      }
+    } finally {
+      for (const [key, descriptor] of descriptors) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    }
+  });
+
+  test('preserves the forward cycle binding and skips only a colliding reverse chord', () => {
+    const forward = getEffectiveShortcutCombo('cycle_agent', { cycle_agent: 'mod+control+d' });
+    expect(forward).toBe('mod+ctrl+d');
+    expect(getReverseCycleAgentShortcut(forward)).toBe('');
+    expect(getShortcutBindingConflicts('cycle_agent', forward)).toMatchObject([{ kind: 'reserved', derived: 'cycle-agent-reverse' }]);
+    expect(getReverseCycleAgentShortcut('tab')).toBe('shift+tab');
+    expect(getReverseCycleAgentShortcut('mod+k d')).toBe('');
+    expect(getReverseCycleAgentShortcut('mod+shift+f')).toBe('');
   });
 
   test('tells mod+. and mod+shift+. apart by Shift, with mod as the host defines it', () => {

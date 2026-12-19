@@ -50,7 +50,7 @@ for (let index = 1; index <= 24; index += 1) {
   KEY_TO_ACCELERATOR[`f${index}`] = `F${index}`;
 }
 
-export function convertShortcutComboToAccelerator(combo) {
+export function convertShortcutComboToAccelerator(combo, platform = process.platform) {
   if (typeof combo !== 'string') return null;
   const trimmed = combo.trim();
   if (trimmed === '' || trimmed === '__unassigned__') return null;
@@ -73,6 +73,11 @@ export function convertShortcutComboToAccelerator(combo) {
   if (/^[a-z0-9]$/.test(key)) acceleratorKey = key.toUpperCase();
   else if (Object.hasOwn(KEY_TO_ACCELERATOR, key)) acceleratorKey = KEY_TO_ACCELERATOR[key];
   if (!acceleratorKey) return null;
+  if (acceleratorKey === 'D' && modifiers.includes('Shift')) {
+    const primary = platform === 'darwin' ? 'Super' : 'Control';
+    const resolved = new Set(modifiers.map((modifier) => modifier === 'CommandOrControl' ? primary : modifier));
+    if (resolved.size === 2 && resolved.has(primary)) return null;
+  }
   const isFunctionKey = /^F\d+$/.test(acceleratorKey);
   if (!isFunctionKey && !modifiers.some((modifier) => GRABBING_MODIFIERS.has(modifier))) return null;
   return [...modifiers, acceleratorKey].join('+');

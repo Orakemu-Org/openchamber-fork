@@ -1458,6 +1458,8 @@ export const settingsDict = {
   "settings.openchamber.keyboardShortcuts.error.prefixConflict": "Esto entra en conflicto con la secuencia usada por {action}. Elija otra combinación.",
   "settings.openchamber.keyboardShortcuts.error.exactConflict": "Esta combinación ya la usa {action}.",
   "settings.openchamber.keyboardShortcuts.error.internalConflict": "Esta combinación entra en conflicto con un atajo integrado, que no se puede reemplazar.",
+  "settings.openchamber.keyboardShortcuts.error.markHandledReserved": "{shortcut} está reservado para «Marcar como atendido».",
+  "settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved": "Esta asignación usaría {shortcut} para pasar al agente anterior. Ese atajo está reservado para «Marcar como atendido».",
   "settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported": "Los atajos de menú necesitan una tecla modificadora y una letra, un dígito o una tecla estándar.",
   "settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label": "Abrir selector de proyecto de borrador",
   "settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label": "Abrir selector de árbol de trabajo de borrador",

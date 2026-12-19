@@ -1327,6 +1327,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': '這與 {action} 使用的序列衝突。請選擇其他組合。',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': '此組合已由 {action} 使用。',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': '此組合與內建快捷鍵衝突，內建快捷鍵不能被取代。',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': '{shortcut} 是「標記為已處理」的專用快捷鍵。',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': '此設定會使用 {shortcut} 切換到上一個代理程式，但該快捷鍵專用於「標記為已處理」。',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': '選單快速鍵需要修飾鍵加上字母、數字或標準按鍵。',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': '開啟草稿專案選擇器',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': '開啟草稿 worktree 選擇器',

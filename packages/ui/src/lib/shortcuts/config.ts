@@ -573,7 +573,7 @@ const SHORTCUT_GROUPS = {
     },
     {
       id: 'toggle_memory_debug',
-      defaultBinding: 'mod+shift+d',
+      defaultBinding: UNASSIGNED_SHORTCUT,
       nativeMenu: 'all',
       customizable: true,
       settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.toggle_memory_debug.label',

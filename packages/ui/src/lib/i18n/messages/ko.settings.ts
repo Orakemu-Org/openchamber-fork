@@ -1458,6 +1458,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': '{action}에서 사용하는 시퀀스와 충돌합니다. 다른 조합을 선택하세요.',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': '이 조합은 이미 {action}에서 사용합니다.',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': '이 조합은 바꿀 수 없는 기본 제공 단축키와 충돌합니다.',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': '{shortcut}은 ‘처리 완료로 표시’ 전용 단축키입니다.',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': '이 설정은 이전 에이전트로 전환하는 데 {shortcut}을 사용합니다. 이 단축키는 ‘처리 완료로 표시’ 전용입니다.',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': '메뉴 단축키에는 보조 키와 문자, 숫자 또는 표준 키가 필요합니다.',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': '초안 프로젝트 선택기 열기',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': '초안 워크트리 선택기 열기',

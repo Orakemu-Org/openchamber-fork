@@ -49,7 +49,7 @@ The fork's keys (fixed; Settings cannot change them):
 | `⌘⇧.` | anywhere | Next needs me |
 | `⌃⌥F` | anywhere | switches the sidebar between Sessions and Inbox |
 | `⌃⌥S`, `⌃⌥E` | a thread | snoozes or settles its card |
-| `⌃⌥D` | a thread | marks it handled |
+| `⌘⇧D` | a thread | marks it handled |
 | `⌘H` | anywhere | goes home; on home, back to the thread |
 | `Esc` | an empty message box | goes home |
 | `⌘⇧N` | anywhere | the Inbox's new-thread flow |
@@ -358,7 +358,7 @@ Smoke test after each update (the original spike criteria):
       with tabs per folder, a folder whose tabs this window never showed keeps
       its chips.
 - [ ] A finished thread opened from the Inbox stays in Needs you as "To handle";
-      ⌃⌥D in its chat marks it handled (toast), as do `x` and the card menu.
+      ⌘⇧D in its chat marks it handled (toast), as do `x` and the card menu.
 - [ ] With pushes to OC Inbox set up, Settings › Notifications shows "OC Inbox
       on iPhone". With its box ticked and this window in front, a finished turn
       reaches OC Inbox on the iPhone and not the official app; opening that

@@ -1458,6 +1458,8 @@ export const settingsDict = {
   "settings.openchamber.keyboardShortcuts.error.prefixConflict": "Це конфліктує з послідовністю, яку використовує {action}. Виберіть іншу комбінацію.",
   "settings.openchamber.keyboardShortcuts.error.exactConflict": "Цю комбінацію вже використовує {action}.",
   "settings.openchamber.keyboardShortcuts.error.internalConflict": "Ця комбінація конфліктує з вбудованим скороченням, яке не можна замінити.",
+  "settings.openchamber.keyboardShortcuts.error.markHandledReserved": "Скорочення {shortcut} зарезервовано для дії «Позначити як опрацьоване».",
+  "settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved": "Це призначення використовувало б {shortcut} для переходу до попереднього агента. Це скорочення зарезервовано для дії «Позначити як опрацьоване».",
   "settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported": "Для комбінацій меню потрібні клавіша-модифікатор і літера, цифра або стандартна клавіша.",
   "settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label": "Відкрити вибір проєкту чернетки",
   "settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label": "Відкрити вибір worktree чернетки",

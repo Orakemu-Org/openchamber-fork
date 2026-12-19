@@ -1491,6 +1491,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': 'Dit botst met de reeks die {action} gebruikt. Kies een andere combinatie.',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': 'Deze combinatie wordt al gebruikt door {action}.',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': 'Deze combinatie is in conflict met een ingebouwde sneltoets, die niet kan worden vervangen.',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': '{shortcut} is gereserveerd voor ‘Markeren als afgehandeld’.',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': 'Met deze toewijzing zou {shortcut} naar de vorige agent gaan. Deze sneltoets is gereserveerd voor ‘Markeren als afgehandeld’.',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': 'Menusneltoetsen hebben een modificatietoets plus een letter, cijfer of standaardtoets nodig.',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': 'Open concept-projectkiezer',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': 'Open concept-worktreekiezer',

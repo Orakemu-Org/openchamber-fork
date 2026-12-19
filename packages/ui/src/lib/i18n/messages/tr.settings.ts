@@ -2696,6 +2696,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': 'Bu, {action} tarafından kullanılan dizilimle çakışıyor. Farklı bir bileşim seçin.',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': 'Bu bileşim {action} tarafından zaten kullanılıyor.',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': 'Bu bileşim, değiştirilemeyen yerleşik bir kısayolla çakışıyor.',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': '{shortcut}, “İşlendi olarak işaretle” eylemine ayrılmıştır.',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': 'Bu atama, önceki ajana geçmek için {shortcut} kısayolunu kullanır. Bu kısayol “İşlendi olarak işaretle” eylemine ayrılmıştır.',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': 'Menü kısayolları bir değiştirici tuşun yanında harf, rakam veya standart bir tuş gerektirir.',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': 'Draft proje seçicisini aç',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': 'Draft worktree seçicisini aç',

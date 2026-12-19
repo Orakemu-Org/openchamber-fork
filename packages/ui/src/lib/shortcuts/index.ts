@@ -24,6 +24,7 @@ export {
   getEffectiveShortcutCombo,
   getEffectiveShortcutPrefix,
   getNativeMenuShortcutCombos,
+  getReverseCycleAgentShortcut,
   getShortcutAction,
   isShortcutAvailable,
   isSingleChordShortcut,

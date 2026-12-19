@@ -1361,6 +1361,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': 'Cela entre en conflit avec la séquence utilisée par {action}. Choisissez une autre combinaison.',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': 'Cette combinaison est déjà utilisée par {action}.',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': 'Cette combinaison entre en conflit avec un raccourci intégré qui ne peut pas être remplacé.',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': '{shortcut} est réservé à « Marquer comme traité ».',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': 'Ce réglage utiliserait {shortcut} pour passer à l’agent précédent. Ce raccourci est réservé à « Marquer comme traité ».',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': 'Les raccourcis de menu nécessitent une touche de modification et une lettre, un chiffre ou une touche standard.',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': 'Ouvrir le sélecteur de projet de brouillon',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': 'Ouvrir le sélecteur de worktree de brouillon',

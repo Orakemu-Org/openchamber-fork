@@ -1458,6 +1458,8 @@ export const settingsDict = {
   "settings.openchamber.keyboardShortcuts.error.prefixConflict": "Isto entra em conflito com a sequência usada por {action}. Escolha outra combinação.",
   "settings.openchamber.keyboardShortcuts.error.exactConflict": "Esta combinação já é usada por {action}.",
   "settings.openchamber.keyboardShortcuts.error.internalConflict": "Esta combinação entra em conflito com um atalho integrado, que não pode ser substituído.",
+  "settings.openchamber.keyboardShortcuts.error.markHandledReserved": "{shortcut} está reservado para “Marcar como tratado”.",
+  "settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved": "Essa atribuição usaria {shortcut} para voltar ao agente anterior. O atalho está reservado para “Marcar como tratado”.",
   "settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported": "Atalhos de menu precisam de uma tecla modificadora e uma letra, dígito ou tecla padrão.",
   "settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label": "Abrir seletor de projeto do rascunho",
   "settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label": "Abrir seletor de worktree do rascunho",

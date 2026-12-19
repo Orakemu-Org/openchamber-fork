@@ -19,6 +19,7 @@ import { announceAfterOptIn } from './inboxFocused';
 import { cancelOpenNext, openNext, openNextNow, type OpenNextResult } from './openNext';
 import { sessionTabStates, watchSessionTabsForInbox, type SessionTabsReply } from './sessionTabs';
 import { subscribeInboxBackgroundActivity, watchInboxBackgroundActivity } from './inboxBackgroundActivity';
+import { forkShortcutCombo } from './forkShortcuts';
 
 const INBOX_FRAME_ACTIONS = ['hello', 'return-focus', 'switch-view', 'list-skills', 'open-draft', 'new-thread', 'go-home', 'home-settings', 'rename', 'rename-task', 'worktree-names', 'get-usage', 'open-usage', 'page-status', 'page-events', 'frame-events', 'open-next', 'cancel-next', 'countdown-key', 'session-tabs', 'background-activity'] as const;
 
@@ -105,7 +106,7 @@ type InboxFrameRequest = z.infer<typeof inboxFrameRequestSchema>;
 type ListedSkill = { name: string; description: string; scope: 'project' | 'user' };
 
 type InboxFrameResult =
-  | { version: 2; actions: readonly string[]; pending: string[] }
+  | ReturnType<typeof inboxFrameHello>
   | { done: true }
   | { title: string }
   | ReturnType<typeof worktreeNames>
@@ -120,7 +121,13 @@ type InboxFrameResult =
 
 export const inboxFrameHello = (device: InboxFrameDevice, pending: string[] = []) => {
   const actions = INBOX_FRAME_ACTIONS.filter((action) => frameDeviceOffers(device, action));
-  return { version: 2 as const, actions, pending, homeKey: device === 'desktop' ? 'mod+h' as const : null };
+  return {
+    version: 2 as const,
+    actions,
+    pending,
+    homeKey: device === 'desktop' ? 'mod+h' as const : null,
+    handledKey: device === 'desktop' ? forkShortcutCombo('mark-handled') : null,
+  };
 };
 
 class ChannelError extends Error {

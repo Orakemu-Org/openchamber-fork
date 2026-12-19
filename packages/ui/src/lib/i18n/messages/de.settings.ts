@@ -1437,6 +1437,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': 'Dies kollidiert mit der von {action} verwendeten Sequenz. Wählen Sie eine andere Kombination.',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': 'Diese Kombination wird bereits von {action} verwendet.',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': 'Diese Kombination kollidiert mit einem integrierten Tastenkürzel, das nicht ersetzt werden kann.',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': '{shortcut} ist für „Als erledigt markieren“ reserviert.',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': 'Mit dieser Zuweisung würde {shortcut} zum vorherigen Agenten wechseln. Das Kürzel ist für „Als erledigt markieren“ reserviert.',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': 'Menükürzel brauchen eine Modifikatortaste plus Buchstabe, Ziffer oder Standardtaste.',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': 'Projektauswahl für Entwurf öffnen',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': 'Worktree-Auswahl für Entwurf öffnen',

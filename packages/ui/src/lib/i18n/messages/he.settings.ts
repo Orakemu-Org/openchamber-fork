@@ -1490,6 +1490,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': 'הצירוף מתנגש ברצף שמשמש את {action}. יש לבחור צירוף אחר.',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': 'הצירוף הזה כבר משמש את {action}.',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': 'הצירוף מתנגש בקיצור מובנה שאי אפשר להחליף.',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': 'הקיצור {shortcut} שמור לפעולה „סימון כטופל”.',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': 'הגדרה זו תשתמש בקיצור {shortcut} למעבר לסוכן הקודם. הקיצור שמור לפעולה „סימון כטופל”.',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': 'קיצורי תפריט דורשים מקש שינוי יחד עם אות, ספרה או מקש רגיל.',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': 'פתח את בורר הפרויקט לטיוטה',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': 'פתח את בורר עץ העבודה לטיוטה',

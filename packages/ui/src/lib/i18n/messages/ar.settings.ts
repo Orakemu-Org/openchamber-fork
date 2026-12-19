@@ -1490,6 +1490,8 @@ export const settingsDict = {
   'settings.openchamber.keyboardShortcuts.error.prefixConflict': 'يتعارض هذا مع التسلسل الذي يستخدمه {action}. اختر تركيبة أخرى.',
   'settings.openchamber.keyboardShortcuts.error.exactConflict': 'هذه التركيبة مستخدمة بالفعل في {action}.',
   'settings.openchamber.keyboardShortcuts.error.internalConflict': 'تتعارض هذه التركيبة مع اختصار مدمج لا يمكن استبداله.',
+  'settings.openchamber.keyboardShortcuts.error.markHandledReserved': 'الاختصار {shortcut} مخصّص للإجراء «وضع علامة تمت المعالجة».',
+  'settings.openchamber.keyboardShortcuts.error.cycleAgentReverseReserved': 'سيستخدم هذا التعيين الاختصار {shortcut} للتنقل عكسيًا بين الوكلاء، وهو مخصّص للإجراء «وضع علامة تمت المعالجة».',
   'settings.openchamber.keyboardShortcuts.error.menuKeyUnsupported': 'تحتاج اختصارات القائمة إلى مفتاح تعديل مع حرف أو رقم أو مفتاح قياسي.',
   'settings.openchamber.keyboardShortcuts.action.open_draft_project_picker.label': 'فتح منتقي المشروع للمسودة',
   'settings.openchamber.keyboardShortcuts.action.open_draft_worktree_picker.label': 'فتح منتقي شجرة العمل (worktree) للمسودة',
